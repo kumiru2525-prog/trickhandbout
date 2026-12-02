@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<!--
+  このファイルは「トリック・ハンド・バウト」の画面・見た目・ゲーム処理をまとめた単一HTMLです。
+  読み進めるときは、次の役割ごとに見ると全体の流れを追いやすくなります。
+  1. head内のstyle: 画面の配置、カード、モーダル、環境別の色、演出、画面幅への対応を定義します。
+  2. body内のHTML: タイトル、設定、対戦画面、ヘルプや報酬選択などの部品を用意します。
+  3. script内のデータ定義: キャラクター・環境・カード・オーバードライブの共通ルールを定義します。
+  4. script内の状態と関数: 対戦状態を更新し、CPU戦/P2P戦を解決してから画面へ反映します。
+  対戦の基本経路は「入力 → 行動の確定 → 勝敗・効果の計算 → HP/CT等の更新 → render()で再描画」です。
+  オンライン対戦では、ホストが双方の行動を受信して同じ対戦計算を行い、更新結果をゲストへ同期します。
+  この説明コメントを含め、コメントは読みやすさのためのもので、ゲームの動作には影響しません。
+-->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>トリック・ハンド・バウト (TRICK HAND BOUT)</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!--
+    画面の大枠は「共通ヘッダー → 開始前の設定 → 対戦画面」です。
+    モーダル群はこの3領域の後ろに配置し、必要なときだけ前面へ表示します。
+    idはJavaScriptが操作する接続点なので、DOM要素のidを変える場合はscript側も合わせて変更します。
+  -->
+  <div id="screen-flash"></div>
+  <div id="env-cutin-banner" class="env-cutin-banner"></div>
+
+  <!-- ヘッダー -->
+  <div class="top-header">
+    <div class="game-logo" aria-label="TRICK HAND BOUT トリック・ハンド・バウト">
+      <svg width="360" height="58" viewBox="0 0 360 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="thb-grad" x1="0" y1="0" x2="360" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="50%" stop-color="#c084fc"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+          <linearGradient id="thb-card" x1="6" y1="6" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1e293b"/>
+            <stop offset="100%" stop-color="#0f172a"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 左側：傾いた2枚のトリックカードアイコン -->
+        <g transform="translate(4, 4)">
+          <rect x="2" y="6" width="30" height="40" rx="5" transform="rotate(-10 17 26)" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.8"/>
+          <rect x="12" y="4" width="32" height="42" rx="5" transform="rotate(6 28 25)" fill="url(#thb-card)" stroke="url(#thb-grad)" stroke-width="2.2"/>
+          <!-- 4属性ドット（グー赤・チョキ黄・パー青・特殊紫） -->
+          <circle cx="24" cy="19" r="3.2" fill="#ef4444"/>
+          <circle cx="33" cy="19" r="3.2" fill="#eab308"/>
+          <circle cx="24" cy="29" r="3.2" fill="#3b82f6"/>
+          <polygon points="33,25 36.5,29 33,33 29.5,29" fill="#e879f9"/>
+        </g>
+
+        <!-- メイン英語タイトル -->
+        <text x="58" y="31" font-family="'Segoe UI', Impact, sans-serif" font-weight="900" font-style="italic" font-size="24" letter-spacing="1.2" fill="url(#thb-grad)">
+          TRICK HAND BOUT
+        </text>
+
+        <!-- 装飾ライン＆カタカナサブタイトル -->
+        <line x1="58" y1="37" x2="346" y2="37" stroke="url(#thb-grad)" stroke-width="1.2" stroke-opacity="0.55"/>
+        <text x="59" y="51" font-family="'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif" font-weight="800" font-size="11.5" letter-spacing="2.4" fill="#e2e8f0">
+          トリック・ハンド・バウト
+        </text>
+      </svg>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+      <button type="button" id="btn-toggle-sound" class="btn-util" style="background:linear-gradient(135deg,#0f766e,#0d9488);border-color:#2dd4bf;">🔊 効果音: ON</button>
+      <button type="button" id="btn-toggle-effects" class="btn-util" aria-pressed="false">✨ 演出: 通常</button>
+      <button type="button" id="btn-open-tutorial" class="btn-util">🎓 チュートリアル</button>
+      <button type="button" id="btn-open-help" class="btn-util">📖 ルール・カード図鑑</button>
+    </div>
+  </div>
+
+  <!-- CPU/P2Pの選択と、キャラクター・ルール・制限時間など対戦条件を設定する画面 -->
+  <div id="start-screen">
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab-btn active" data-mode="cpu">🤖 CPU対戦（1人用）</button>
+      <button type="button" class="mode-tab-btn" data-mode="p2p">⚡ オンライン対戦（ルームマッチ）</button>
+    </div>
+
+    <button type="button" id="btn-randomize-settings" class="btn-util" style="width:100%;margin-bottom:12px;">🎲 全バトル設定をランダムにする</button>
+
+    <div class="setting-group">
+      <span class="setting-label">👤 プレイヤーキャラクターを選択（全8種）</span>
+      <div id="char-options" class="char-grid"></div>
+    </div>
+
+    <div id="rule-settings-wrap">
+      <div class="setting-group">
+        <span class="setting-label">🌍 基本フィールド環境（1つ選択） <span id="guest-rule-note" style="display:none;font-size:0.75rem;color:#fbbf24;">（※部屋に入る場合はホストの設定が適用されます）</span></span>
+        <div class="option-row-4" id="env-options">
+          <button type="button" class="opt-btn active" data-env="random">🎲 ランダム変化</button>
+          <button type="button" class="opt-btn" data-env="normal">☀️ 平穏</button>
+          <button type="button" class="opt-btn" data-env="heat">🔥 灼熱</button>
+          <button type="button" class="opt-btn" data-env="haste">⚡ 加速</button>
+          <button type="button" class="opt-btn" data-env="fog">🌫️ 濃霧</button>
+          <button type="button" class="opt-btn" data-env="seal">⚖️ 封印</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">🧩 追加フィールド効果（1つまたは複数選択）</span>
+        <div class="option-row-4" id="field-rule-options">
+          <button type="button" class="opt-btn" data-field-rule="random">🎲 ランダム変化</button>
+          <button type="button" class="opt-btn active" data-field-rule="none">追加効果なし</button>
+          <button type="button" class="opt-btn" data-field-rule="no_special">✨ 特殊カード禁止</button>
+          <button type="button" class="opt-btn" data-field-rule="rotating_ban">🔒 毎ターン1属性禁止</button>
+          <button type="button" class="opt-btn" data-field-rule="high_ct_limit">⏳ 基本CT3以上禁止</button>
+          <button type="button" class="opt-btn" data-field-rule="no_tactics">🚫 OD・伏せ札禁止</button>
+        </div>
+        <p style="font-size:0.76rem;color:#94a3b8;margin:6px 0 0;">基本フィールド環境と組み合わせられます。複数選ぶと、選んだ効果がすべて適用されます。</p>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">❤️ 初期体力（HP）</span>
+        <div class="option-row-4" id="hp-options">
+          <button type="button" class="opt-btn" data-val="random">🎲 ランダム</button>
+          <button type="button" class="opt-btn" data-val="3">3 (短期)</button>
+          <button type="button" class="opt-btn active" data-val="5">5 (標準)</button>
+          <button type="button" class="opt-btn" data-val="8">8 (長期)</button>
+          <button type="button" class="opt-btn" data-val="10">10 (持久)</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">⏳ 最大ターン数</span>
+        <div class="option-row-4" id="turn-options">
+          <button type="button" class="opt-btn" data-val="random">🎲 ランダム</button>
+          <button type="button" class="opt-btn active" data-val="0">無制限</button>
+          <button type="button" class="opt-btn" data-val="10">10T</button>
+          <button type="button" class="opt-btn" data-val="15">15T</button>
+          <button type="button" class="opt-btn" data-val="20">20T</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">🃏 初期手札</span>
+        <div class="option-row-2" id="hand-options">
+          <button type="button" class="opt-btn active" data-hand="normal">キャラクター固有</button>
+          <button type="button" class="opt-btn" data-hand="random">🎲 ランダム手札</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">🃏 初期ドラフト（開始時に5枚から2枚選択）</span>
+        <div class="option-row-2" id="draft-options">
+          <button type="button" class="opt-btn" data-draft="random">🎲 ランダム</button>
+          <button type="button" class="opt-btn active" data-draft="off">OFF（通常の初期手札）</button>
+          <button type="button" class="opt-btn" data-draft="on">ON（5枚から2枚ドラフト）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CPU対戦パネル -->
+    <div id="cpu-mode-panel">
+      <div class="setting-group">
+        <span class="setting-label">🤖 CPUキャラクターを選択</span>
+        <div id="cpu-char-options" class="char-grid"></div>
+      </div>
+      <div class="diff-row">
+        <button type="button" class="diff-btn diff-easy" data-diff="easy">初級<span class="diff-desc">ランダム行動</span></button>
+        <button type="button" class="diff-btn diff-normal" data-diff="normal">中級<span class="diff-desc">バランス思考</span></button>
+        <button type="button" class="diff-btn diff-hard" data-diff="hard">上級<span class="diff-desc">コンボ＆メタ読み</span></button>
+      </div>
+    </div>
+
+    <!-- PeerJS P2P ロビーパネル -->
+    <div id="p2p-mode-panel" class="online-box" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <span style="font-weight:bold;color:#cbd5e1;">⚡ PeerJS P2Pルーム（ルームIDだけで接続）</span>
+        <span id="p2p-conn-status" class="status-pill">待機中</span>
+      </div>
+        <div class="setting-group">
+          <span class="setting-label">⏱️ オンライン対戦の1ターン制限時間</span>
+          <div class="option-row-4" id="p2p-turn-limit-options">
+            <button type="button" class="opt-btn" data-turn-limit="15">15秒</button>
+            <button type="button" class="opt-btn active" data-turn-limit="30">30秒</button>
+            <button type="button" class="opt-btn" data-turn-limit="60">60秒</button>
+            <button type="button" class="opt-btn" data-turn-limit="0">無制限</button>
+            <button type="button" class="opt-btn" data-turn-limit="custom">入力</button>
+          </div>
+          <div id="p2p-turn-limit-custom-wrap" style="display:none;margin-top:8px;">
+            <label for="p2p-turn-limit-custom" style="display:block;font-size:0.8rem;color:#94a3b8;margin-bottom:4px;">制限時間（1〜600秒）</label>
+            <input type="number" id="p2p-turn-limit-custom" class="online-input" min="1" max="600" step="1" value="45" required>
+          </div>
+          <p style="font-size:0.76rem;color:#94a3b8;margin:6px 0 0;">ルーム作成者のフィールド環境・追加フィールド効果などの設定が対戦に適用されます。時間切れになると使用可能なカードが自動で選ばれます。</p>
+        </div>
+      <div id="p2p-player-name-wrap" style="margin-bottom:8px;">
+        <label style="display:block;font-size:0.8rem;color:#94a3b8;margin-bottom:4px;">プレイヤー名（最大12文字）</label>
+        <input type="text" id="p2p-player-name" class="online-input" maxlength="12" placeholder="プレイヤー名を入力">
+      </div>
+
+      <div id="p2p-rejoin-panel" class="online-panel" style="display:none;">
+        <p id="p2p-rejoin-description" style="font-size:0.84rem;color:#cbd5e1;margin:0;"></p>
+        <button type="button" id="btn-rejoin-room" class="btn-primary" style="width:auto;align-self:flex-start;">🔌 前回のルームへ再参加</button>
+      </div>
+
+      <div id="p2p-lobby-actions" class="online-grid">
+        <div class="online-panel">
+          <div>
+            <h3>🏠 部屋を作る（ホスト）</h3>
+            <p style="font-size:0.78rem;color:#94a3b8;line-height:1.4;">上で選んだキャラ・フィールド環境・追加フィールド効果・HP・ターン数・ドラフトの設定でルームを作成し、6桁のIDを発行します。</p>
+          </div>
+          <button type="button" id="btn-create-room" class="btn-primary">＋ ルームを作成する</button>
+        </div>
+        <div class="online-panel">
+          <div>
+            <h3>🚪 部屋に入る（ゲスト）</h3>
+            <p style="font-size:0.78rem;color:#94a3b8;line-height:1.4;margin-bottom:8px;">ホストから共有された6桁のルームIDを入力し、選んだキャラで参加します。</p>
+            <input type="text" id="input-room-id" class="online-input room-id-input" maxlength="6" placeholder="例: A7K9P2">
+          </div>
+          <button type="button" id="btn-join-room" class="btn-primary btn-join">→ ルームに参加する</button>
+        </div>
+      </div>
+
+      <div id="room-wait-box" class="room-wait-box">
+        <p style="font-size:0.88rem;color:#cbd5e1;">対戦相手に以下の6桁ルームIDを共有してください</p>
+        <div class="room-code-display">
+          <span id="display-room-code" class="room-code-text">------</span>
+          <button type="button" id="btn-copy-room" class="btn-copy">📋 コピー</button>
+        </div>
+        <p id="wait-status-text" style="font-size:0.86rem;color:#fbbf24;margin:6px 0;">⏳ 対戦相手の入室を待っています...</p>
+        <button type="button" id="btn-cancel-room" class="btn-secondary" style="font-size:0.82rem;padding:7px 14px;">ルームを閉じて戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 対戦中の表示領域。環境情報、相手、中央の勝負/ログ、自分の戦術と手札の順です。 -->
+  <div id="game-screen" class="env-normal">
+    <div id="game-popup-layer" class="popup-layer"></div>
+
+    <div class="world-bar">
+      <div>
+        <div class="env-hero-row">
+          <span id="env-name" class="env-hero-badge">☀️ 平穏フィールド</span>
+          <span id="env-desc" class="env-rule-pill">特殊ルールなし</span>
+          <span id="field-rule-badge" class="field-rule-pill" aria-live="polite"></span>
+          <span id="env-cycle-badge" class="env-cycle-badge" style="display:none;"></span>
+          <span id="p2p-room-badge" class="status-pill ready" style="display:none;">⚡ ルーム: ------</span>
+          <button type="button" id="btn-p2p-rules" class="status-pill" style="display:none;background:#1e293b;color:#bfdbfe;cursor:pointer;">📋 対戦設定</button>
+        </div>
+        <div class="env-chips" id="env-chips">
+          <span class="env-chip" data-env-chip="normal">☀️ 平穏</span>
+          <span class="env-chip" data-env-chip="heat">🔥 灼熱</span>
+          <span class="env-chip" data-env-chip="haste">⚡ 加速</span>
+          <span class="env-chip" data-env-chip="fog">🌫️ 濃霧</span>
+          <span class="env-chip" data-env-chip="seal">⚖️ 封印</span>
+        </div>
+        <span id="env-combo-hint" class="env-combo-hint"></span>
+      </div>
+      <div style="position:relative;display:inline-flex;align-items:center;">
+        <strong>⚡ あいこチャージ: <span id="charge-val">0</span></strong>
+        <div id="charge-popup-anchor" style="position:relative;width:0;height:0;"></div>
+      </div>
+    </div>
+
+    <!-- 相手ステータス＆伏せ札＆手札 -->
+    <div class="status-bar">
+      <div class="player-header">
+        <div>
+          <strong id="opp-name-label">🤖 CPU</strong> <span id="cpu-char-tag" class="char-tag"></span>
+          <span id="cpu-lock-tag" class="lock-tag" style="display:none;"></span>
+          <span id="cpu-buff-tag" class="buff-tag" style="display:none;"></span>
+        </div>
+        <div class="hp-container">
+          <span>HP: <strong id="cpu-hp-text">5/5</strong></span>
+          <div class="hp-bar-bg"><div id="cpu-hp-bar" class="hp-bar-fill" style="width:100%"></div></div>
+          <div id="cpu-hp-popup-anchor" style="position:relative;width:0;height:0;"></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <span id="opp-secret-display" class="secret-slot-pill">🕵️ 相手の伏せ札: なし</span>
+        <span id="opp-last-status" class="secret-slot-pill" style="border-style:solid;border-color:#475569;color:#94a3b8;">直前の相手手: なし</span>
+      </div>
+      <div id="cpu-hand" class="hand-container"></div>
+    </div>
+
+    <!-- バトルアリーナ -->
+    <div id="battle-arena" class="battle-arena">
+      <div id="arena-popup-anchor" style="position:relative;width:100%;height:0;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2;">
+        <div class="battle-turn-controls">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong id="turn-label">ターン 1</strong>
+            <span id="p2p-turn-timer" class="status-pill p2p-turn-timer" style="display:none;" aria-label="オンライン対戦の残り時間"></span>
+          </div>
+          <button type="button" id="btn-toggle-battle-log" class="btn-secondary battle-log-toggle" aria-controls="battle-log-modal" aria-expanded="false" onclick="toggleBattleLogModal()">
+            📜 ログを見る (<span id="battle-log-count">0</span>)
+          </button>
+        </div>
+        <button type="button" id="btn-back-title" class="btn-secondary" style="margin-top:0;padding:6px 12px;font-size:0.82rem;">タイトル・ロビーへ戻る</button>
+      </div>
+      <div id="clash-display" class="clash-display">
+        <div id="cpu-clash" class="clash-hand">CPU: ？</div>
+        <span>VS</span>
+        <div id="player-clash" class="clash-hand">あなた: ？</div>
+      </div>
+      <div id="damage-breakdown" class="damage-breakdown" role="status" aria-live="polite"></div>
+      <div id="p2p-status-banner" class="online-banner"></div>
+      <div id="pass-area" style="display:none;position:relative;z-index:2;">
+        <p>⚠️ 出せる手が1つもありません！</p>
+        <button type="button" id="btn-pass-turn" class="btn-pass">パスしてターンを進める（不戦敗）</button>
+      </div>
+
+      <div class="arena-panels">
+        <div id="battle-log-panel" class="panel-box">
+          <div class="panel-box-title">
+            <span>📜 バトルログ</span>
+          </div>
+          <div id="battle-log" class="log-box"></div>
+        </div>
+
+        <div id="p2p-chat-panel" class="panel-box">
+          <div class="panel-box-title">
+            <span>💬 P2Pチャット</span>
+            <span id="chat-state-label" style="font-size:0.72rem;color:#64748b;">P2P接続時に利用可能</span>
+          </div>
+          <div id="p2p-chat-log" class="chat-log-box"></div>
+          <div class="quick-chat-row">
+            <button type="button" class="quick-chat-btn" data-quick="ナイス！">ナイス！</button>
+            <button type="button" class="quick-chat-btn" data-quick="読まれた！">読まれた！</button>
+            <button type="button" class="quick-chat-btn" data-quick="ドンマイ！">ドンマイ！</button>
+            <button type="button" class="quick-chat-btn" data-quick="もう1戦！">もう1戦！</button>
+          </div>
+          <form id="p2p-chat-form" class="chat-form">
+            <input type="text" id="p2p-chat-input" class="chat-input" maxlength="100" placeholder="メッセージを入力..." disabled>
+            <button type="button" id="btn-send-chat" class="chat-send-btn" disabled>送信</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="tutorial-coach" class="tutorial-coach" role="status" aria-live="polite" tabindex="-1">
+      <div class="tutorial-coach-copy">
+        <span id="tutorial-coach-progress" class="tutorial-coach-progress"></span>
+        <h2 id="tutorial-coach-title" class="tutorial-coach-title"></h2>
+        <p id="tutorial-coach-description" class="tutorial-coach-description"></p>
+      </div>
+      <div class="tutorial-coach-actions">
+        <button type="button" id="btn-previous-tutorial-practice" class="btn-secondary" style="display:none;">← 前の説明</button>
+        <button type="button" id="btn-continue-tutorial-practice" class="btn-secondary" style="display:none;">次へ</button>
+        <button type="button" id="btn-exit-tutorial-practice" class="btn-secondary">ガイドを終了</button>
+      </div>
+    </div>
+
+    <!-- 自分ステータス＆戦術パネル＆手札 -->
+    <div class="status-bar">
+      <div class="player-header">
+        <div>
+          <strong id="self-name-label">🧑 あなた</strong> <span id="player-char-tag" class="char-tag"></span>
+          <span id="player-lock-tag" class="lock-tag" style="display:none;"></span>
+          <span id="player-buff-tag" class="buff-tag" style="display:none;"></span>
+          <span id="player-revival-tag" class="buff-tag" style="display:none;background:#7c2d12;border-color:#fb923c;color:#fed7aa;">🫧 直前敗北リバース有効</span>
+        </div>
+        <div class="hp-container">
+          <span>HP: <strong id="player-hp-text">5/5</strong></span>
+          <div class="hp-bar-bg"><div id="player-hp-bar" class="hp-bar-fill" style="width:100%"></div></div>
+          <div id="player-hp-popup-anchor" style="position:relative;width:0;height:0;"></div>
+        </div>
+      </div>
+
+      <!-- 伏せ札・オーバードライブ・デュアルブレイカー＆ミラーウォール戦術パネル -->
+      <div class="tactical-row">
+        <div class="tac-box">
+          <div class="tac-title">
+            <span>🕵️ シークレット伏せ札（1枠）</span>
+            <span id="self-secret-badge" class="secret-slot-pill" style="padding:2px 7px;font-size:0.72rem;">空き</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="btn-toggle-set-secret" class="tac-btn">📥 伏せ札セットモード: OFF</button>
+            <button type="button" id="btn-play-secret" class="tac-btn" disabled>🚀 伏せ札を起動して出す</button>
+            <button type="button" id="btn-clear-secret" class="tac-btn" disabled>↩️ 戻す</button>
+          </div>
+          <span style="font-size:0.7rem;color:#94a3b8;">セット時はパス扱い（CT進行あり）。次ターン以降に起動してバトルできます。</span>
+        </div>
+
+        <div class="tac-box">
+          <div class="tac-title">
+            <span>⚔️ デュアルブレイカー指定2属性</span>
+            <span id="dual-target-summary" style="font-size:0.72rem;color:#7dd3fc;">指定: グー系＆チョキ系</span>
+          </div>
+          <div class="od-choices" id="dual-attr-choices">
+            <button type="button" class="dual-attr-btn picked" data-attr="rock">✊ グー系</button>
+            <button type="button" class="dual-attr-btn picked" data-attr="scissors">✌️ チョキ系</button>
+            <button type="button" class="dual-attr-btn" data-attr="paper">🖐️ パー系</button>
+            <button type="button" class="dual-attr-btn" data-attr="special">✨ 特殊系</button>
+          </div>
+          <span style="font-size:0.7rem;color:#94a3b8;">指定2属性へ命中すると勝利。外れ時はあいこ＋通常分に加えてチャージ+1。</span>
+        </div>
+
+        <div class="tac-box">
+          <div class="tac-title">
+            <span>🔥 チャージ解放オーバードライブ</span>
+            <span id="od-status-label" style="font-size:0.72rem;color:#94a3b8;">チャージ3以上で選択可能</span>
+          </div>
+          <div class="od-choices">
+            <button type="button" class="od-opt-btn" data-od="none">OFF（通常チャージ）</button>
+            <button type="button" class="od-opt-btn" data-od="break_haste">⚡ ブレイク＆ヘイスト(3)</button>
+            <button type="button" class="od-opt-btn" data-od="overkill">💥 オーバーキル(3)</button>
+            <button type="button" class="od-opt-btn" data-od="reload_draw" title="チャージ4消費。手札1枚のCTを0にし、試合継続時にボーナス選択枠を1つ獲得します。">🔄 リロード＆ドローOD(4)</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span id="od-effect-desc" style="font-size:0.7rem;color:#cbd5e1;">勝利時にチャージ分の追加ダメージ</span>
+            <button type="button" id="btn-charge-draw" class="tac-btn" title="オーバードライブとは別に、チャージ2を消費して特殊カードを1枚引きます。" style="background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8;">🃏 チャージドロー(2)</button>
+            <button type="button" id="btn-open-forge" class="tac-btn">⚗️ カード錬成</button>
+          </div>
+        </div>
+
+        <!-- ログ表示用モーダル -->
+        <div id="battle-log-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="battle-log-modal-title" style="display:none;" onclick="if(event.target===this) toggleBattleLogModal(false)">
+          <div class="modal-content" style="max-width: 640px; max-height: 80vh; display: flex; flex-direction: column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <h3 id="battle-log-modal-title" style="margin:0;">📜 バトルログ</h3>
+              <button type="button" class="btn-secondary battle-log-toggle" onclick="toggleBattleLogModal(false)">✕ 閉じる</button>
+            </div>
+            <div class="battle-log-tabs" role="tablist" aria-label="表示する情報">
+              <button type="button" id="battle-log-history-tab" class="battle-log-tab active" role="tab" aria-selected="true" aria-controls="battle-log-history-view" tabindex="0" onclick="selectBattleLogView('history')">📜 対戦履歴</button>
+              <button type="button" id="battle-log-status-tab" class="battle-log-tab" role="tab" aria-selected="false" aria-controls="battle-log-status-view" tabindex="-1" onclick="selectBattleLogView('status')">📊 対戦状況</button>
+            </div>
+            <section id="battle-log-history-view" class="battle-log-view" role="tabpanel" aria-labelledby="battle-log-history-tab">
+              <h4 class="battle-log-history-title">📜 対戦履歴</h4>
+              <div id="battle-log-modal-body" style="overflow-y:auto; flex:1; min-height:120px; background:rgba(15,23,42,0.8); padding:12px; border-radius:8px; font-size:0.9rem; line-height:1.6;"></div>
+            </section>
+            <section id="battle-log-status-view" class="battle-log-view" role="tabpanel" aria-labelledby="battle-log-status-tab" hidden>
+              <div id="battle-log-summary" class="battle-log-summary" aria-label="現在の対戦状況">
+                <h4>📊 現在の対戦状況</h4>
+                <div class="battle-log-summary-grid">
+                  <div class="battle-log-summary-item"><span>ターン</span><strong id="log-summary-turn">-</strong></div>
+                  <div class="battle-log-summary-item"><span>HP（自分 / 相手）</span><strong id="log-summary-hp">-</strong></div>
+                  <div class="battle-log-summary-item"><span>チャージ</span><strong id="log-summary-charge">-</strong></div>
+                  <div class="battle-log-summary-item"><span>残り手札（自分 / 相手）</span><strong id="log-summary-hands">-</strong></div>
+                  <div class="battle-log-summary-item"><span>フィールド</span><strong id="log-summary-environment">-</strong></div>
+                  <div class="battle-log-summary-item"><span>追加ルール</span><strong id="log-summary-rules">-</strong></div>
+                  <div class="battle-log-summary-item wide"><span>直近の手（自分）</span><strong id="log-summary-player-move">-</strong></div>
+                  <div class="battle-log-summary-item wide"><span>直近の手（相手）</span><strong id="log-summary-opponent-move">-</strong></div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <p style="font-size:0.85rem;color:#cbd5e1;">▼ 出すカードをクリック（手札: <span id="player-hand-count">3</span>/<span id="player-hand-max">6</span>）</p>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.75rem;color:#cbd5e1;">
+          <label for="hand-sort">並び順</label>
+          <select id="hand-sort" aria-label="手札の並び順" style="padding:5px;border-radius:6px;background:#0f172a;color:#f8fafc;border:1px solid #475569;">
+            <option value="default">手札順</option>
+            <option value="available">使用可能順</option>
+            <option value="type">属性順</option>
+          </select>
+          <label for="hand-filter">絞り込み</label>
+          <select id="hand-filter" aria-label="手札の属性で絞り込み" style="padding:5px;border-radius:6px;background:#0f172a;color:#f8fafc;border:1px solid #475569;">
+            <option value="all">すべて</option>
+            <option value="rock">グー系</option>
+            <option value="scissors">チョキ系</option>
+            <option value="paper">パー系</option>
+            <option value="special">特殊系</option>
+          </select>
+          <span id="hand-visible-count" aria-live="polite"></span>
+        </div>
+      </div>
+      <p style="font-size:0.72rem;color:#94a3b8;margin:2px 0 6px;">キー操作: 1〜6で表示中のカードを選択 / Hでヘルプ / Escで閉じる</p>
+      <div id="player-hand" class="hand-container"></div>
+    </div>
+  </div>
+
+  <!-- 以下はゲーム中に重ねて表示する選択・結果モーダル。操作は対応するボタンのイベントから処理します。 -->
+  <!-- 初期ドラフトモーダル（5枚から2枚選択） -->
+  <div id="draft-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <h2>🃏 初期ドラフト（5枚から2枚選択）</h2>
+      <p id="draft-progress-text" style="font-size:0.88rem;color:#6ee7b7;margin-top:4px;font-weight:bold;">選択済み: 0 / 2 枚</p>
+      <div id="draft-choices" class="modal-grid"></div>
+      <button type="button" id="btn-confirm-draft" class="btn-primary" style="max-width:280px;" disabled>この2枚でデッキを確定する</button>
+    </div>
+  </div>
+
+  <!-- 敗北ボーナスモーダル -->
+  <div id="bonus-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <h2>★ 敗北ボーナス！</h2>
+      <p style="font-size:0.85rem;color:#cbd5e1;margin-top:4px;">手札に追加・合成するカードを選択（重複時は枠を使わずLvアップ＆基本CT-1！）</p>
+      <div id="bonus-choices" class="modal-grid"></div>
+      <button type="button" id="btn-skip-bonus" class="btn-secondary">今回は追加しない（見送る）</button>
+    </div>
+  </div>
+
+  <!-- 手札入れ替えモーダル -->
+  <div id="discard-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <h2>⚠️ 手札が上限です</h2>
+      <p id="discard-modal-desc" style="font-size:0.85rem;color:#cbd5e1;margin-top:4px;">破棄して入れ替える手札を選択してください</p>
+      <div id="discard-choices" class="modal-grid"></div>
+      <button type="button" id="btn-cancel-discard" class="btn-secondary">入れ替えをやめる</button>
+    </div>
+  </div>
+
+  <!-- カード錬成（リロール）モーダル -->
+  <div id="forge-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <h2>⚗️ カード錬成（リロール）</h2>
+      <p id="forge-modal-desc" style="font-size:0.85rem;color:#cbd5e1;margin-top:4px;">破棄する手札を1枚選ぶと、基本のグー・チョキ・パー以外からランダムに選ばれたカードを1枚獲得または既存カードに合成します。</p>
+      <div id="forge-choices" class="modal-grid"></div>
+      <button type="button" id="btn-close-forge" class="btn-secondary">閉じる</button>
+    </div>
+  </div>
+
+  <!-- ゲームオーバーモーダル -->
+  <div id="gameover-modal" class="modal-backdrop">
+    <div class="modal-content">
+      <h2 id="gameover-title"></h2>
+      <p id="gameover-msg" style="margin:15px 0"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" id="btn-rematch" class="btn-primary" style="display:none;width:auto;padding:9px 20px;">🔄 同じ相手と再戦する</button>
+        <button type="button" id="btn-reconnect" class="btn-primary" style="display:none;width:auto;padding:9px 20px;">🔌 同じルームへ再接続</button>
+        <button type="button" id="btn-restart" class="btn-secondary">タイトルへ戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rematch-settings-modal" class="modal-backdrop">
+    <div class="modal-content" style="width:min(620px,96vw);">
+      <h2>再戦前のルール設定</h2>
+      <p style="color:#cbd5e1;margin:8px 0;">この内容を相手へ送り、相手の確認後に新しい対戦を始めます。</p>
+      <div class="rematch-settings-grid">
+        <label>ホストのキャラクター<select id="rematch-host-char"></select></label>
+        <label>基本フィールド環境<select id="rematch-env"></select></label>
+        <div class="rematch-field-rules">
+          <span>追加フィールド効果（複数選択可）</span>
+          <div id="rematch-field-rule-options"></div>
+          <small>すべて未選択の場合は追加効果なしです。</small>
+        </div>
+        <label>初期HP<select id="rematch-hp"></select></label>
+        <label>最大ターン<select id="rematch-turns"></select></label>
+        <label>初期手札<select id="rematch-hand"></select></label>
+        <label>初期ドラフト<select id="rematch-draft"></select></label>
+        <label>オンライン持ち時間（秒、0で無制限）<input id="rematch-time-limit" type="number" min="0" max="600" step="1" value="30"></label>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" id="btn-send-rematch-offer" class="btn-primary">設定を送って確認を依頼</button>
+        <button type="button" id="btn-cancel-rematch-settings" class="btn-secondary">キャンセル</button>
+      </div>
+    </div>
+  </div>
+  <div id="rematch-confirm-modal" class="modal-backdrop">
+    <div class="modal-content" style="width:min(520px,96vw);">
+      <h2>再戦設定の確認</h2>
+      <p id="rematch-offer-summary" style="margin:12px 0;color:#cbd5e1;white-space:pre-line;"></p>
+      <label style="display:grid;gap:6px;margin:14px auto;max-width:320px;text-align:left;color:#cbd5e1;">あなたのキャラクター
+        <select id="rematch-guest-char" style="padding:9px;border-radius:7px;background:#0f172a;color:#f8fafc;border:1px solid #475569;"></select>
+      </label>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" id="btn-accept-rematch-offer" class="btn-primary">確認して再戦</button>
+        <button type="button" id="btn-decline-rematch-offer" class="btn-secondary">今回は再戦しない</button>
+      </div>
+    </div>
+  </div>
+  <div id="p2p-rules-modal" class="modal-backdrop">
+    <div class="modal-content" style="width:min(560px,96vw);">
+      <h2>📋 オンライン対戦の設定</h2>
+      <p id="p2p-rules-summary" style="margin:12px 0;color:#cbd5e1;white-space:pre-line;text-align:left;"></p>
+      <button type="button" id="btn-close-p2p-rules" class="btn-secondary">閉じる</button>
+    </div>
+  </div>
+  <div id="card-preview" class="card-preview" role="tooltip"></div>
+  <div id="evolution-cutin" class="evolution-cutin" aria-live="assertive">
+    <div id="evolution-cutin-card" class="evolution-cutin-card">
+      <div id="evolution-cutin-title" class="evolution-cutin-title"></div>
+      <div id="evolution-cutin-name" class="evolution-cutin-name"></div>
+    </div>
+  </div>
+
+  <div id="toast-msg" class="toast-msg"></div>
+
+  <!-- ルール・カード図鑑モーダル -->
+  <div id="help-modal" class="modal-backdrop">
+    <div class="help-modal-box">
+      <div class="help-header">
+        <h2>📖 ルール・カード図鑑（ヘルプ）</h2>
+        <button type="button" id="btn-close-help" class="btn-close-x">✕ 閉じる</button>
+      </div>
+      <div class="help-tabs">
+        <button type="button" class="help-tab-btn active" data-tab="rules">📜 基本ルール</button>
+        <button type="button" class="help-tab-btn" data-tab="cards">🃏 カード一覧</button>
+        <button type="button" class="help-tab-btn" data-tab="charenv">👤 キャラ＆環境コンボ</button>
+      </div>
+      <div class="help-body">
+        <div id="tab-rules" class="help-section active">
+          <div class="rule-grid">
+            <div class="rule-card">
+              <h3>⚔️ 勝利条件</h3>
+              <p>相手のHPを<strong>0以下</strong>にすると勝利できます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>⏳ 最大ターン数</h3>
+              <p>最大ターン数を設定した場合、終了時に<strong>HPが多い方</strong>が勝利します。同点の場合は引き分けになります。</p>
+            </div>
+            <div class="rule-card">
+              <h3>✊ 基本の相性</h3>
+              <p>基本の3すくみは<strong>グー系 ＞ チョキ系 ＞ パー系 ＞ グー系</strong>です。</p>
+            </div>
+            <div class="rule-card">
+              <h3>⚖️ 同属性の勝敗</h3>
+              <p>同属性同士は<strong>パワーが高い方</strong>が勝ちます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🃏 初期ドラフト</h3>
+              <p>ON時は開始時に<strong>5枚の候補から2枚</strong>を選んで初期手札に加えます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🌍 環境コンボ</h3>
+              <p>現在の環境とカード属性の組み合わせで<strong>環境コンボ</strong>が発動します。「キャラ＆環境コンボ」タブを参照してください。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🧩 追加フィールド効果</h3>
+              <p>基本フィールド環境に追加して、<strong>特殊カード禁止</strong>、<strong>毎ターン1属性禁止</strong>、<strong>基本CT3以上禁止</strong>、<strong>オーバードライブ・伏せ札禁止</strong>を1つまたは複数選べます。ランダムでは追加効果なし、またはいずれか1つが抽選されます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🧬 重複カードの合成</h3>
+              <p>敗北ボーナスや錬成で<strong>所持中のカード</strong>を引くと、手札枠を増やさずに<strong>Lvアップ＋基本CT-1短縮</strong>で合成強化できます。最大Lv.3まで覚醒できます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>⚗️ カード錬成</h3>
+              <p>不要な手札1枚を破棄し、基本のグー・チョキ・パー以外からランダムに選ばれたカードを1枚獲得します（同名カードを所持している場合は合成されます）。1バトルにつき2回まで使用できます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🃏 チャージドロー</h3>
+              <p>戦術パネルの「チャージドロー」はオーバードライブとは別の操作です。チャージを<strong>2消費</strong>して特殊カードを1枚引きます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🔥 オーバードライブ</h3>
+              <p>オーバードライブを使うには指定量のチャージが必要です。カードを出す前に発動する種類を選択します。各効果は次を参照してください。</p>
+            </div>
+            <div class="rule-card">
+              <h3>⚡ ブレイク＆ヘイスト</h3>
+              <p>チャージを<strong>3消費</strong>します。自分にかかっている行動固定を解除し、自分の手札のCTをそれぞれ1減らします。</p>
+            </div>
+            <div class="rule-card">
+              <h3>💥 オーバーキル</h3>
+              <p>チャージを<strong>3消費</strong>してセットします。次の勝利ダメージを<strong>+2</strong>し、防御結界や被ダメージ軽減を貫通します。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🔄 リロード＆ドロー</h3>
+              <p>チャージを<strong>4消費</strong>します。自分の手札にあるCTが残っているカード1枚のCTを0にし、試合が続く場合は勝敗にかかわらず<strong>ボーナス選択枠を1つ</strong>獲得します。P2P対戦でも使用者に選択枠が追加されます。</p>
+            </div>
+            <div class="rule-card">
+              <h3>🕵️ 伏せ札</h3>
+              <p>手札1枚を伏せ札としてセットできます。セット時はパス扱いでCTが進行し、濃霧中は属性が隠れます。</p>
+            </div>
+          </div>
+        </div>
+        <div id="tab-cards" class="help-section">
+          <div class="filter-bar">
+            <div class="filter-btns" id="card-type-filters">
+              <button type="button" class="filter-btn active" data-filter="all">すべて</button>
+              <button type="button" class="filter-btn" data-filter="rock">✊ グー系</button>
+              <button type="button" class="filter-btn" data-filter="scissors">✌️ チョキ系</button>
+              <button type="button" class="filter-btn" data-filter="paper">🖐️ パー系</button>
+              <button type="button" class="filter-btn" data-filter="special">✨ 特殊系</button>
+            </div>
+            <input type="text" id="card-search-input" class="search-input" placeholder="🔍 カード名・効果で検索...">
+          </div>
+          <div class="table-wrap">
+            <table class="help-table">
+              <thead>
+                <tr><th>カード名</th><th>属性</th><th>基本CT</th><th>通常（Lv.1）</th><th>Lv.2 強化</th><th>Lv.3 覚醒</th></tr>
+              </thead>
+              <tbody id="help-card-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="tab-charenv" class="help-section">
+          <h3 class="sub-heading" style="margin-top:0;">👤 キャラクター一覧（全8種）</h3>
+          <div class="table-wrap">
+            <table class="help-table">
+              <thead><tr><th>キャラクター</th><th>手札上限</th><th>ボーナス枠</th><th>特徴</th></tr></thead>
+              <tbody id="help-char-tbody"></tbody>
+            </table>
+          </div>
+          <h3 class="sub-heading">🌍 フィールド環境＆環境コンボ一覧（全5種）</h3>
+          <div class="table-wrap">
+            <table class="help-table">
+              <thead><tr><th>環境名</th><th>基本ルール</th><th>環境コンボ（シナジー）</th></tr></thead>
+              <tbody id="help-env-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tutorial-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div class="modal-content tutorial-content">
+      <div class="tutorial-heading">
+        <div>
+          <p class="tutorial-step-count"><span id="tutorial-step-current">1</span> / <span id="tutorial-step-total">7</span> ステップ</p>
+          <h2 id="tutorial-title">チュートリアル</h2>
+        </div>
+        <button type="button" id="btn-close-tutorial" class="btn-close-x" aria-label="チュートリアルを閉じる">✕</button>
+      </div>
+      <div class="tutorial-progress" role="progressbar" aria-label="チュートリアルの進行状況" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1">
+        <div id="tutorial-progress-fill" class="tutorial-progress-fill"></div>
+      </div>
+      <p id="tutorial-description" class="tutorial-description" aria-live="polite"></p>
+      <div class="tutorial-launch">
+        <button type="button" id="btn-start-tutorial-practice" class="btn-primary">🎮 実際にプレイして学ぶ</button>
+      </div>
+      <div class="tutorial-controls">
+        <button type="button" id="btn-tutorial-skip" class="btn-secondary">スキップ</button>
+        <div class="tutorial-nav">
+          <button type="button" id="btn-tutorial-back" class="btn-secondary" disabled>← 戻る</button>
+          <button type="button" id="btn-tutorial-next" class="btn-primary">次へ →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+　<script src="script.js"></script>
+</body>
+</html>
