@@ -677,7 +677,7 @@
         return { action: "full", msg: "" };
       }
       deck.push(createCardObj(name, 1, 0, 0));
-      // const msg = `★ ${name} を手札に加えた！`;
+      const msg = `★ ${name} を手札に加えた！`;
       if (logFn) logFn(msg, "#fbbf24");
       return { action: "added", msg };
     }
@@ -2933,7 +2933,7 @@
       const choiceCount = CHARACTERS[state.cCharKey].bonusChoices;
       const choices = [...CARD_POOL].sort(() => 0.5 - Math.random()).slice(0, choiceCount);
       const name = choices[Math.floor(Math.random() * choices.length)];
-      const result = addOrFuseCardToDeck(state.cDeck, state.cMaxHand, name, (text, color) => addLog(text, color));
+      const result = addOrFuseCardToDeck(state.cDeck, state.cMaxHand, name, null);
 
       if (result.action === "full") {
         const discardable = state.cDeck
