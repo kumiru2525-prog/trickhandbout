@@ -2950,8 +2950,8 @@
         addLog(`CPUが敗北ボーナスで「${removed.name}」を「${name}」に入れ替えました。`, "#fbbf24");
         return;
       }
-
-      addLog(`CPUが敗北ボーナス「${name}」を受け取りました。`, "#fbbf24");
+      // ここのコメントを外すとCPUが受けた敗北ボーナスをログで見れるようになります　//
+      // addLog(`CPUが敗北ボーナス「${name}」を受け取りました。`, "#fbbf24");
     }
 
     function finishTutorialPractice() {
