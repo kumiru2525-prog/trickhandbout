@@ -3094,7 +3094,7 @@
         };
         const envRef = { env: state.env };
         const result = evaluateClash(
-          playerCard, opponentCard, ctx, false, envRef, pDeck, cDeck
+          playerCard, opponentCard, ctx, true, envRef, pDeck, cDeck
         );
         const winnerText = result.winner === "player" ? "勝ち" :
           result.winner === "cpu" ? "負け" : "あいこ";
@@ -3219,13 +3219,6 @@
         }
         return definition.rule;
       }).join(" / ");
-    }
-
-    function getConfiguredFieldRuleText(value) {
-      if (value === "random") return "ランダムに抽選（追加効果なし、またはいずれか1つ）";
-      const rules = normalizeFieldRules(value);
-      if (!rules.length) return "追加効果なし";
-      return rules.map(key => `${FIELD_RULES[key].name}（${FIELD_RULES[key].rule}）`).join("＋");
     }
 
     function chooseBannedType(previousType = null) {
@@ -3418,18 +3411,25 @@
       }
       timer.style.display = "inline-block";
 
+      // const update = () => {
+      //   const remainingMs = Math.max(0, p2pTurnDeadline - Date.now());
+      //   const seconds = Math.ceil(remainingMs / 1000);
+      //   timer.textContent = `⏱️ 残り ${seconds} 秒`;
+      //   timer.classList.toggle("urgent", seconds <= 5);
+      //   updateP2pRulesSummary();
+      //   updateP2pRulesSummary();
+      //   if (seconds > 0) return;
+      //   clearInterval(p2pTurnTimerInterval);
+      //   p2pTurnTimerInterval = null;
+      //   const expiredTurn = p2pTurnTimerTurn;
+      //   window.setTimeout(() => submitP2pTimeoutAction(expiredTurn), 0);
+      // };
+
+      // 【syncP2pTurnTimer 内 update() の修正後】
       const update = () => {
-        const remainingMs = Math.max(0, p2pTurnDeadline - Date.now());
-        const seconds = Math.ceil(remainingMs / 1000);
-        timer.textContent = `⏱️ 残り ${seconds} 秒`;
-        timer.classList.toggle("urgent", seconds <= 5);
+        const remain = Math.max(0, Math.ceil((p2p.turnDeadline - Date.now()) / 1000));
+        if (timerEl) timerEl.textContent = `${remain}s`;
         updateP2pRulesSummary();
-        updateP2pRulesSummary();
-        if (seconds > 0) return;
-        clearInterval(p2pTurnTimerInterval);
-        p2pTurnTimerInterval = null;
-        const expiredTurn = p2pTurnTimerTurn;
-        window.setTimeout(() => submitP2pTimeoutAction(expiredTurn), 0);
       };
 
       if (p2pTurnTimerInterval !== null) clearInterval(p2pTurnTimerInterval);
@@ -3912,7 +3912,7 @@
      * isSim=trueはCPUが候補カードを比較する評価用呼び出しで、一部のターン確定処理を抑制します。
      * 特殊カード、属性相性、環境コンボ、レベル、キャラクター、ODの順に条件を評価します。
      */
-    function evaluateClash(pc, cc, ctx, isSim, envRef, selfDeck, oppDeck) {
+ function evaluateClash(pc, cc, ctx, isSim, envRef, selfDeck, oppDeck) {
       const pInfo = HAND_DATA[pc.name];
       const cInfo = HAND_DATA[cc.name];
       const res = {
@@ -3921,7 +3921,10 @@
         clearPLock: false, clearCLock: false,
         chargeDelta: 0, resetCharge: false,
         nextPLock: null, nextCLock: null,
-        pEffect: null, cEffect: null, stageMsg: "", comboMsgs: [], msg: "あいこ！"
+        pEffect: null, cEffect: null,
+        pRevealTurns: 0, cRevealTurns: 0,
+        pHandesEye: false, cHandesEye: false,
+        stageMsg: "", comboMsgs: [], msg: "あいこ！"
       };
 
       const pOdOverkill = !isSim && ctx.pOd === "overkill";
@@ -4090,12 +4093,12 @@
       if (effP.name === "スカウトアイ" || effC.name === "スカウトアイ") {
         if (effP.name === "スカウトアイ") {
           const turns = effP.lv >= 3 ? 99 : (effP.lv >= 2 ? 3 : 2);
-          state.pRevealTurns = Math.max(state.pRevealTurns, turns);
+          res.pRevealTurns = Math.max(res.pRevealTurns, turns);
           res.pEffect = { type: effP.lv >= 2 ? "freeze" : "scoutFreeze", amount: effP.lv >= 3 ? 2 : 1 };
         }
         if (effC.name === "スカウトアイ") {
           const turns = effC.lv >= 3 ? 99 : (effC.lv >= 2 ? 3 : 2);
-          state.cRevealTurns = Math.max(state.cRevealTurns, turns);
+          res.cRevealTurns = Math.max(res.cRevealTurns, turns);
           res.cEffect = { type: effC.lv >= 2 ? "freeze" : "scoutFreeze", amount: effC.lv >= 3 ? 2 : 1 };
         }
         if (effP.name === "スカウトアイ" && effC.name === "スカウトアイ") {
@@ -4121,10 +4124,10 @@
       else if (effC.name === "フリーズパー") res.cEffect = { type: "freeze", amount: effC.lv >= 2 ? 2 : 1 };
 
       if (effP.name === "ハンデスアイ") {
-        executeHandesEyeEffect(state, "p", "c", (text) => addLog(text, "#c084fc"));
+        res.pHandesEye = true;
       }
       if (effC.name === "ハンデスアイ") {
-        executeHandesEyeEffect(state, "c", "p", (text) => addLog(text, "#f87171"));
+        res.cHandesEye = true;
       }
 
       let outcome = "draw";
@@ -4290,7 +4293,9 @@
         if (effC.name === "カウンターグー" && ePInfo.type === "paper") {
           res.pd += effC.lv >= 3 ? 4 : (effC.lv >= 2 ? 3 : 2);
         }
-        if (effC.name === "カウンターチョキ" && ePInfo.type === "rock") res.pd += effC.lv >= 3 ? 4 : (effC.lv >= 2 ? 3 : 2);
+        if (effC.name === "カウンターチョキ" && ePInfo.type === "rock") {
+          res.pd += effC.lv >= 3 ? 4 : (effC.lv >= 2 ? 3 : 2);
+        }
         applyEnvComboSynergy(pc, cc, "pWin", postWinEnv, res, selfDeck, oppDeck, isSim);
         if (effP.name === "アイギスガード" && effP.lv >= 2) res.pd = Math.max(0, res.pd - 1);
         if (effC.name === "アイギスガード" && effC.lv >= 2) res.cd = Math.max(0, res.cd - 1);
@@ -4418,7 +4423,9 @@
         if (effP.name === "カウンターグー" && eCInfo.type === "paper") {
           res.cd += effP.lv >= 3 ? 4 : (effP.lv >= 2 ? 3 : 2);
         }
-        if (effP.name === "カウンターチョキ" && eCInfo.type === "rock") res.cd += effP.lv >= 3 ? 4 : (effP.lv >= 2 ? 3 : 2);
+        if (effP.name === "カウンターチョキ" && eCInfo.type === "rock") {
+          res.cd += effP.lv >= 3 ? 4 : (effP.lv >= 2 ? 3 : 2);
+        }
         applyEnvComboSynergy(pc, cc, "cWin", postWinEnv, res, selfDeck, oppDeck, isSim);
         if (effC.name === "パー" && effC.lv >= 2) res.cd = Math.max(0, res.cd - 1);
         if (effP.name === "アイギスガード" && effP.lv >= 2) res.pd = Math.max(0, res.pd - 1);
@@ -5032,6 +5039,20 @@
       state.pFogShield = res.pFogShield;
       state.cFogShield = res.cFogShield;
 
+      // evaluateClash で計算されたスカウトアイ・ハンデスアイの効果をここで反映
+      if (res.pRevealTurns > 0) {
+        state.pRevealTurns = Math.max(state.pRevealTurns || 0, res.pRevealTurns);
+      }
+      if (res.cRevealTurns > 0) {
+        state.cRevealTurns = Math.max(state.cRevealTurns || 0, res.cRevealTurns);
+      }
+      if (res.pHandesEye) {
+        executeHandesEyeEffect(state, "p", "c", (text) => addLog(text, "#c084fc"));
+      }
+      if (res.cHandesEye) {
+        executeHandesEyeEffect(state, "c", "p", (text) => addLog(text, "#f87171"));
+      }
+
       if (res.clearPLock) state.pLock = null;
       if (res.clearCLock) state.cLock = null;
       if (res.nextPLock) state.pLock = res.nextPLock;
@@ -5091,10 +5112,7 @@
 
       tickCooldown(state.pDeck, fromSecretP ? null : pc, state.pCharKey, state.env);
       tickCooldown(state.cDeck, fromSecretC ? null : cc, state.cCharKey, state.env);
-      tickRevealTurns(
-        pc.name === "スカウトアイ" && ["scoutFreeze", "freeze"].includes(res.pEffect?.type),
-        cc.name === "スカウトアイ" && ["scoutFreeze", "freeze"].includes(res.cEffect?.type)
-      );
+      tickRevealTurns();
 
       const outcomeKind = res.winner === "player" ? "pWin" : (res.winner === "cpu" ? "cWin" : "draw");
       const highImpact = Boolean(
@@ -5213,8 +5231,9 @@
         }
         state.turn = nextTurn;
         state.env = nextEnv;
-        const modeLog = advanceFieldRulesForNextTurn();
-        if (modeLog) pushLog(modeLog, "#c4b5fd");
+        advanceFieldRulesForNextTurn().forEach(entry => {
+          pushLog(entry.text, entry.color || "#c4b5fd");
+        });
 
         const outPayload = {
           type: "turnResult",
@@ -5244,7 +5263,6 @@
       let outcome = "none";
       let damageBreakdown = "";
       let usedOdH = false, usedOdG = false;
-      let hostScoutActivated = false, guestScoutActivated = false;
 
       if (hAct.mode === "pass" && !hPlayable.length && gAct.mode === "pass" && !gPlayable.length) {
         pushLog(`T${state.turn}: 双方出せる手がなくパス。`);
@@ -5297,6 +5315,20 @@
         state.pFogShield = res.pFogShield;
         state.cFogShield = res.cFogShield;
 
+        // evaluateClash で計算されたスカウトアイ・ハンデスアイの効果をここで反映
+        if (res.pRevealTurns > 0) {
+          state.pRevealTurns = Math.max(state.pRevealTurns || 0, res.pRevealTurns);
+        }
+        if (res.cRevealTurns > 0) {
+          state.cRevealTurns = Math.max(state.cRevealTurns || 0, res.cRevealTurns);
+        }
+        if (res.pHandesEye) {
+          executeHandesEyeEffect(state, "p", "c", (text) => pushLog(text, "#c084fc"));
+        }
+        if (res.cHandesEye) {
+          executeHandesEyeEffect(state, "c", "p", (text) => pushLog(text, "#f87171"));
+        }
+
         if (res.clearPLock) state.pLock = null;
         if (res.clearCLock) state.cLock = null;
         if (res.nextPLock) state.pLock = res.nextPLock;
@@ -5346,13 +5378,9 @@
         applySideEffect(res.cEffect, state.cDeck, state.pDeck, gc, false, pushLog);
         tickCooldown(state.pDeck, fromSecretH ? null : hc, state.pCharKey, state.env);
         tickCooldown(state.cDeck, fromSecretG ? null : gc, state.cCharKey, state.env);
-        hostScoutActivated = hc.name === "スカウトアイ" &&
-          ["scoutFreeze", "freeze"].includes(res.pEffect?.type);
-        guestScoutActivated = gc.name === "スカウトアイ" &&
-          ["scoutFreeze", "freeze"].includes(res.cEffect?.type);
       }
 
-      tickRevealTurns(hostScoutActivated, guestScoutActivated);
+      tickRevealTurns();
       const hText = `${hAct.mode === "playSecret" ? "🕵️ " : ""}${hAct.mode === "pass" ? "パス" : (hAct.mode === "playSecret" ? "伏せ札起動" : `${HAND_DATA[state.pDeck[hAct.index]?.name]?.icon || ""} ${state.pDeck[hAct.index]?.name || ""}`)}`;
       const gText = `${gAct.mode === "playSecret" ? "🕵️ " : ""}${gAct.mode === "pass" ? "パス" : (gAct.mode === "playSecret" ? "伏せ札起動" : `${HAND_DATA[state.cDeck[gAct.index]?.name]?.icon || ""} ${state.cDeck[gAct.index]?.name || ""}`)}`;
       document.getElementById("player-clash").textContent = `${p2p.playerName}: ${hText}`;
@@ -5386,8 +5414,9 @@
         }
         state.turn = nextTurn;
         state.env = nextEnv;
-        const modeLog = advanceFieldRulesForNextTurn();
-        if (modeLog) pushLog(modeLog, "#c4b5fd");
+        advanceFieldRulesForNextTurn().forEach(entry => {
+          pushLog(entry.text, entry.color || "#c4b5fd");
+        });
       }
 
       const hostImpact = {
@@ -5423,33 +5452,7 @@
         logs, bonusFor, bonusSlots, gameOver: isOver, timeUp: reachedMaxTurn,
         hostImpact, guestImpact
       };
-      sendP2p(payload);
-      render();
-      syncEnvironmentVisuals(false);
-      triggerCrashImpact(hostImpact);
-      p2p.resolving = false;
-
-      if (isOver) {
-        state.isInputLocked = true;
-        clearP2pTurnTimer();
-        setP2pBanner("");
-        showGameOver(reachedMaxTurn);
-        return;
-      }
-      const localBonusSlots = bonusSlots[p2p.role] || 0;
-      if (localBonusSlots > 0) {
-        state.bonusSlotsRemaining = localBonusSlots;
-        setP2pBanner("★ ボーナスカードを選択してください！");
-        openBonusModal();
-      } else if (hasBonus) {
-        state.isInputLocked = true;
-        setP2pBanner(`⏳ ${p2p.oppName} がボーナスカードを選択しています...`);
-      } else {
-        state.isInputLocked = false;
-        setP2pBanner("");
-        render();
-        syncP2pTurnTimer(true);
-      }
+      sendP2p(outPayload);
     }
 
     /*
@@ -5778,7 +5781,10 @@
         advanceTutorialPracticeSequence();
       }
       // advanceTutorialPracticeSequence() の末尾に追記
-      if (TUTORIAL_PRACTICE_STEPS[tutorialPractice.step - 1]?.checkpointAfter) {
+      const prevStep = tutorialPractice.step > 0
+        ? TUTORIAL_PRACTICE_STEPS[tutorialPractice.step - 1]
+        : null;
+      if (prevStep?.checkpointAfter) {
         showToast("🎓 基礎編クリア！このまま応用編（チャージ・OD・伏せ札）へ進みます。不要な場合は右の「ガイドを終了」を押してください。");
       }
       if (checkGameOver(false)) return;
