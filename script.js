@@ -677,7 +677,7 @@
         return { action: "full", msg: "" };
       }
       deck.push(createCardObj(name, 1, 0, 0));
-      const msg = `★ ${name} を手札に加えた！`;
+      // const msg = `★ ${name} を手札に加えた！`;
       if (logFn) logFn(msg, "#fbbf24");
       return { action: "added", msg };
     }
