@@ -2921,10 +2921,10 @@
     function awardTutorialCpuBonus(name) {
       const result = addOrFuseCardToDeck(state.cDeck, state.cMaxHand, name, (text, color) => addLog(text, color));
       if (result.action === "full") {
-        addLog("CPUの手札が上限のため、敗北ボーナスを追加できませんでした。", "#f87171");
+        // addLog("CPUの手札が上限のため、敗北ボーナスを追加できませんでした。", "#f87171");
         return;
       }
-      addLog(`CPUが敗北ボーナス「${name}」を受け取りました。`, "#fbbf24");
+      // addLog(`CPUが敗北ボーナス「${name}」を受け取りました。`, "#fbbf24");
     }
 
     function awardCpuDefeatBonus() {
@@ -2947,7 +2947,7 @@
         );
         const [removed] = state.cDeck.splice(discard.index, 1);
         addOrFuseCardToDeck(state.cDeck, state.cMaxHand, name, (text, color) => addLog(text, color));
-        addLog(`CPUが敗北ボーナスで「${removed.name}」を「${name}」に入れ替えました。`, "#fbbf24");
+        // addLog(`CPUが敗北ボーナスで「${removed.name}」を「${name}」に入れ替えました。`, "#fbbf24");
         return;
       }
       // ここのコメントを外すとCPUが受けた敗北ボーナスをログで見れるようになります　//
