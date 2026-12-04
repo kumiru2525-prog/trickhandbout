@@ -71,6 +71,10 @@
       <button type="button" id="btn-toggle-effects" class="btn-util" aria-pressed="false">✨ 演出: 通常</button>
       <button type="button" id="btn-open-tutorial" class="btn-util">🎓 チュートリアル</button>
       <button type="button" id="btn-open-help" class="btn-util">📖 ルール・カード図鑑</button>
+      <div class="custom-hand-controls">
+        <button type="button" id="open-hand-select-btn" class="btn-util">事前手札を編成する</button>
+        <span id="custom-hand-status">未編成</span>
+      </div>
     </div>
   </div>
 
@@ -137,6 +141,7 @@
         <div class="option-row-2" id="hand-options">
           <button type="button" class="opt-btn active" data-hand="normal">キャラクター固有</button>
           <button type="button" class="opt-btn" data-hand="random">🎲 ランダム手札</button>
+          <button type="button" class="opt-btn" data-hand="select">✋ 初期手札選択</button>
         </div>
       </div>
       <div class="setting-group">
@@ -288,42 +293,45 @@
         </div>
         <button type="button" id="btn-back-title" class="btn-secondary" style="margin-top:0;padding:6px 12px;font-size:0.82rem;">タイトル・ロビーへ戻る</button>
       </div>
-      <div id="clash-display" class="clash-display">
-        <div id="cpu-clash" class="clash-hand">CPU: ？</div>
-        <span>VS</span>
-        <div id="player-clash" class="clash-hand">あなた: ？</div>
-      </div>
-      <div id="damage-breakdown" class="damage-breakdown" role="status" aria-live="polite"></div>
-      <div id="p2p-status-banner" class="online-banner"></div>
-      <div id="pass-area" style="display:none;position:relative;z-index:2;">
-        <p>⚠️ 出せる手が1つもありません！</p>
-        <button type="button" id="btn-pass-turn" class="btn-pass">パスしてターンを進める（不戦敗）</button>
-      </div>
-
-      <div class="arena-panels">
-        <div id="battle-log-panel" class="panel-box">
-          <div class="panel-box-title">
-            <span>📜 バトルログ</span>
+      <div class="clash-and-chat-row">
+        <div style="flex:1;min-width:280px;">
+          <div id="clash-display" class="clash-display">
+            <div id="cpu-clash" class="clash-hand">CPU: ？</div>
+            <span>VS</span>
+            <div id="player-clash" class="clash-hand">あなた: ？</div>
           </div>
-          <div id="battle-log" class="log-box"></div>
+          <div id="damage-breakdown" class="damage-breakdown" role="status" aria-live="polite"></div>
+          <div id="p2p-status-banner" class="online-banner"></div>
+          <div id="pass-area" style="display:none;position:relative;z-index:2;">
+            <p>⚠️ 出せる手が1つもありません！</p>
+            <button type="button" id="btn-pass-turn" class="btn-pass">パスしてターンを進める（不戦敗）</button>
+          </div>
         </div>
 
-        <div id="p2p-chat-panel" class="panel-box">
-          <div class="panel-box-title">
-            <span>💬 P2Pチャット</span>
-            <span id="chat-state-label" style="font-size:0.72rem;color:#64748b;">P2P接続時に利用可能</span>
+        <div class="arena-panels">
+          <div id="battle-log-panel" class="panel-box">
+            <div class="panel-box-title">
+              <span>📜 バトルログ</span>
+            </div>
+            <div id="battle-log" class="log-box"></div>
           </div>
-          <div id="p2p-chat-log" class="chat-log-box"></div>
-          <div class="quick-chat-row">
-            <button type="button" class="quick-chat-btn" data-quick="ナイス！">ナイス！</button>
-            <button type="button" class="quick-chat-btn" data-quick="読まれた！">読まれた！</button>
-            <button type="button" class="quick-chat-btn" data-quick="ドンマイ！">ドンマイ！</button>
-            <button type="button" class="quick-chat-btn" data-quick="もう1戦！">もう1戦！</button>
-          </div>
-          <form id="p2p-chat-form" class="chat-form">
-            <input type="text" id="p2p-chat-input" class="chat-input" maxlength="100" placeholder="メッセージを入力..." disabled>
-            <button type="button" id="btn-send-chat" class="chat-send-btn" disabled>送信</button>
-          </form>
+
+          <div id="p2p-chat-panel" class="panel-box">
+            <div class="panel-box-title">
+              <span>💬 P2Pチャット</span>
+              <span id="chat-state-label" style="font-size:0.72rem;color:#64748b;">P2P接続時に利用可能</span>
+            </div>
+            <div id="p2p-chat-log" class="chat-log-box"></div>
+            <div class="quick-chat-row">
+              <button type="button" class="quick-chat-btn" data-quick="ナイス！">ナイス！</button>
+              <button type="button" class="quick-chat-btn" data-quick="読まれた！">読まれた！</button>
+              <button type="button" class="quick-chat-btn" data-quick="ドンマイ！">ドンマイ！</button>
+              <button type="button" class="quick-chat-btn" data-quick="もう1戦！">もう1戦！</button>
+            </div>
+            <form id="p2p-chat-form" class="chat-form">
+              <input type="text" id="p2p-chat-input" class="chat-input" maxlength="100" placeholder="メッセージを入力..." disabled>
+              <button type="button" id="btn-send-chat" class="chat-send-btn" disabled>送信</button>
+            </form>
         </div>
       </div>
     </div>
@@ -463,6 +471,8 @@
     </div>
   </div>
 
+  </div>
+
   <!-- 以下はゲーム中に重ねて表示する選択・結果モーダル。操作は対応するボタンのイベントから処理します。 -->
   <!-- 初期ドラフトモーダル（5枚から2枚選択） -->
   <div id="draft-modal" class="modal-backdrop">
@@ -471,6 +481,38 @@
       <p id="draft-progress-text" style="font-size:0.88rem;color:#6ee7b7;margin-top:4px;font-weight:bold;">選択済み: 0 / 2 枚</p>
       <div id="draft-choices" class="modal-grid"></div>
       <button type="button" id="btn-confirm-draft" class="btn-primary" style="max-width:280px;" disabled>この2枚でデッキを確定する</button>
+    </div>
+  </div>
+
+  <!-- 初期手札選択モーダル  -->
+  <div id="hand-select-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>手札編成（グー・チョキ・パー・特殊CT2以下）</h3>
+
+      <div class="slot-group">
+        <h4>グー系（1枚選択）</h4>
+        <div id="custom-pool-rock" class="card-pool"></div>
+      </div>
+
+      <div class="slot-group">
+        <h4>チョキ系（1枚選択）</h4>
+        <div id="custom-pool-scissors" class="card-pool"></div>
+      </div>
+
+      <div class="slot-group">
+        <h4>パー系（1枚選択）</h4>
+        <div id="custom-pool-paper" class="card-pool"></div>
+      </div>
+
+      <div class="slot-group">
+        <h4>特殊系 ※CT2以下のみ（1枚選択）</h4>
+        <div id="custom-pool-special" class="card-pool"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="cancel-custom-hand-btn" type="button" class="btn-secondary">キャンセル</button>
+        <button id="confirm-custom-hand-btn" type="button" class="btn-primary">この手札で開始</button>
+      </div>
     </div>
   </div>
 

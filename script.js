@@ -11,10 +11,16 @@
     const CHARACTERS = {
       guardian:{name:"🛡️ ガーディアン",hpMod:2,maxHand:5,bonusChoices:3,desc:"初期HP+2 / 手札上限5枚"},
       trickster:{name:"🃏 トリックスター",hpMod:0,maxHand:6,bonusChoices:4,desc:"敗北ボーナスが4択"},
-      chronomancer:{name:"⏳ クロノマンサー",hpMod:0,maxHand:6,bonusChoices:3,desc:"初期グーがクロックグー"},
-      berserker:{name:"🔥 バーサーカー",hpMod:0,maxHand:6,bonusChoices:3,desc:"HP2以下で攻撃+1"},
+      chronomancer:{
+        name:"⏳ クロノマンサー",hpMod:0,maxHand:6,bonusChoices:3,
+        desc:"固有:初期グーがクロックグー / ランダム・選択:初期手札CT-1＆加速"
+      },
+      berserker:{name:"🔥 バーサーカー",hpMod:0,maxHand:6,bonusChoices:3,desc:"HP2以下で攻撃+1 / 被弾リスク注意"},
       charger:{name:"⚡ チャージャー",hpMod:0,maxHand:6,bonusChoices:3,desc:"あいこチャージ+2"},
-      alchemist:{name:"🧪 アルケミスト",hpMod:0,maxHand:6,bonusChoices:3,desc:"特殊手を初期所持"},
+      alchemist:{
+        name:"🧪 アルケミスト",hpMod:0,maxHand:6,bonusChoices:3,
+        desc:"固有:特殊手を初期所持 / ランダム・選択:特殊手+1＆錬成回数+1"
+      },
       vampire:{name:"🧛 ヴァンパイア",hpMod:0,maxHand:6,bonusChoices:3,desc:"2ダメ以上でHP回復"},
       monk:{name:"🧘 モンク",hpMod:0,maxHand:6,bonusChoices:3,desc:"基本手のCTが0"}
     };
@@ -111,7 +117,7 @@
       "スタングー":{icon:"💫✊",type:"rock",power:1,damage:1,cooldown:3,desc:"勝利時に相手の出した手CT+1",lv2Desc:"勝利時に相手全体CT+1",lv3Desc:"勝利時に相手全体CT+2＋勝利ダメ+1"},
       "ドレイングー":{icon:"🩸✊",type:"rock",power:1,damage:1,cooldown:3,desc:"勝利時にHP1回復",lv2Desc:"勝利時にHP2回復",lv3Desc:"勝利時にHP2回復＋勝利ダメ+1"},
       "クロックグー":{icon:"⏰✊",type:"rock",power:1,damage:1,cooldown:2,desc:"使用時に他手札CT-1",lv2Desc:"使用時に他手札CT-2",lv3Desc:"使用時に他手札CT-2＋勝利ダメ+1"},
-      "マグマパンチ":{icon:"🌋✊",type:"rock",power:2,damage:2,cooldown:3,stageEnv:"heat",desc:"攻2・2ダメ。「灼熱」へ変更",lv2Desc:"「灼熱」へ変更＋勝利ダメ+1",lv3Desc:"「灼熱」へ変更＋勝利ダメ+2＋相手CT+1"},
+      "マグマパンチ":{icon:"🌋✊",type:"rock",power:2,damage:2,cooldown:2,stageEnv:"heat",desc:"攻2・2ダメ。「灼熱」へ変更",lv2Desc:"「灼熱」へ変更＋勝利ダメ+1",lv3Desc:"「灼熱」へ変更＋勝利ダメ+2＋相手CT+1"},
       "トライデントロック":{icon:"🔱✊",type:"rock",power:2,damage:1,cooldown:2,isNew:true,desc:"攻2。チョキ＆パー系に有利",lv2Desc:"CT-1＋攻3＋チョキ＆パー系に勝利ダメ+1",lv3Desc:"CT-1＋攻4＋チョキ・パー・特殊系に有利＋勝利ダメ+2＋相手全体CT+1"},
       "アイギスガード":{icon:"🛡️🪨",type:"rock",power:3,damage:1,cooldown:3,isNew:true,desc:"攻3。チョキ＆攻2以下に勝利＋勝利2ダメ",lv2Desc:"CT-1＋攻4＋チョキ＆攻3以下に勝利＋勝利2ダメ＋被ダメ1軽減",lv3Desc:"CT-1＋攻5＋チョキ＆攻4以下に勝利＋勝利3ダメ＋被ダメ1軽減＋相手全体CT+1"},
 
@@ -133,7 +139,7 @@
       "フリーズパー":{icon:"❄️",type:"paper",power:1,damage:1,cooldown:2,desc:"使用時に相手全体のCT+1",lv2Desc:"使用時に相手全体のCT+2",lv3Desc:"相手全体のCT+2＋勝利ダメ+1"},
       "ブレイクパー":{icon:"💥",type:"paper",power:1,damage:1,cooldown:2,desc:"固定無視（固定中勝利で勝利ダメ+1）",lv2Desc:"CT-1＋固定無視＋固定中勝利で3ダメ",lv3Desc:"CT-1＋固定無視＋固定中勝利で4ダメ"},
       "ウェーブパー":{icon:"🌊",type:"paper",power:1,damage:1,cooldown:3,isNew:false,desc:"次のターン、相手をパー系に固定",lv2Desc:"次相手パー固定＋勝利ダメ2",lv3Desc:"次相手パー固定＋勝利ダメ2＋相手CT+1"},
-      "ドレインパー":{icon:"🦇",type:"paper",power:1,damage:1,cooldown:3,isNew:false,desc:"勝利時、与ダメの半分（切上・最大2）HP回復",lv2Desc:"CT-1＋与ダメの半分（切上・最大3）HP回復",lv3Desc:"CT-1＋与ダメの半分（切上・最大4）HP回復"},
+      "ドレインパー":{icon:"🦇",type:"paper",power:1,damage:1,cooldown:2,isNew:false,desc:"勝利時、与ダメの半分（切上・最大2）HP回復",lv2Desc:"CT-1＋与ダメの半分（切上・最大3）HP回復",lv3Desc:"CT-1＋与ダメの半分（切上・最大4）HP回復"},
       "フォグカーテン":{icon:"🌫️🖐️",type:"paper",power:2,damage:1,cooldown:2,isNew:false,stageEnv:"fog",desc:"攻2。使用時に「濃霧」へ変更",lv2Desc:"「濃霧」へ変更＋被ダメ1軽減",lv3Desc:"「濃霧」へ変更＋被ダメ2軽減＋勝利ダメ+1"},
       "バブルリバース":{icon:"🫧🖐️",type:"paper",power:1,damage:1,cooldown:3,isNew:true,desc:"攻1のパー系",lv2Desc:"CT-1＋直前敗北時グー＆チョキに勝利＋勝利ダメ+1＋HP1回復",lv3Desc:"CT-1＋直前敗北時グー＆チョキに勝利＋勝利ダメ+2＋HP1回復"},
 
@@ -142,10 +148,10 @@
       "ミラー":{icon:"🪞",type:"special",power:0,damage:0,cooldown:2,desc:"強制的にあいこ",lv2Desc:"CT-1＋強制あいこ＋チャージ+1",lv3Desc:"CT-1＋強制あいこ＋チャージ+2"},
       "ボム":{icon:"💣",type:"special",power:0,damage:1,cooldown:3,desc:"確定勝利＋自分1ダメ",lv2Desc:"相手2ダメ＋自分1ダメ",lv3Desc:"相手3ダメ＋自分1ダメ"},
       "アンカー":{icon:"⚓",type:"special",power:0,damage:1,cooldown:2,desc:"固定無視＋特殊無効＋相手1ダメ",lv2Desc:"CT-1＋固定無視＋特殊無効＋相手2ダメ",lv3Desc:"CT-1＋固定無視＋特殊無効＋相手3ダメ"},
-      "呪いの人形":{icon:"🩸",type:"special",power:0,damage:2,cooldown:3,desc:"自分1ダメ＋相手2ダメ",lv2Desc:"CT-1＋自分1ダメ＋相手3ダメ",lv3Desc:"CT-1＋自分1ダメ＋相手4ダメ"},
+      "呪いの人形":{icon:"🩸",type:"special",power:0,damage:1,cooldown:2,desc:"自分1ダメ＋相手1ダメ",lv2Desc:"CT-1＋自分1ダメ＋相手2ダメ",lv3Desc:"CT-1＋自分1ダメ＋相手3ダメ"},
       "ファントム":{icon:"🎭",type:"special",power:0,damage:0,cooldown:3,desc:"相手の手に変身してバトル",lv2Desc:"変身＋与ダメ・回復+1",lv3Desc:"変身＋与ダメ・回復+2"},
       "イージス":{icon:"🔰",type:"special",power:0,damage:0,cooldown:3,isNew:false,desc:"被ダメ0＋次ターン相手をランダム固定",lv2Desc:"被ダメ0＋次相手ランダム固定＋HP1回復",lv3Desc:"被ダメ0＋次相手ランダム固定＋HP2回復"},
-      "カオスダイス":{icon:"🎰",type:"special",power:0,damage:2,cooldown:3,isNew:false,desc:"50%で相手2ダメ／50%で自分1ダメ",lv2Desc:"65%で相手3ダメ／35%で自分1ダメ",lv3Desc:"75%で相手4ダメ／25%で自分1ダメ"},
+      "カオスダイス":{icon:"🎰",type:"special",power:0,damage:2,cooldown:3,isNew:false,desc:"50%で相手2ダメ／50%で自分1ダメ",lv2Desc:"65%で相手2ダメ／35%で自分1ダメ",lv3Desc:"75%で相手3ダメ／25%で自分1ダメ"},
 
       "ソーラーフレア":{icon:"☀️🔥",type:"special",power:0,damage:1,cooldown:3,isNew:false,stageEnv:"heat",desc:"「灼熱」へ変更＋勝利ダメ+1",lv2Desc:"「灼熱」へ変更＋全手札CT-1＋勝利ダメ+1",lv3Desc:"「灼熱」へ変更＋勝利ダメ+2＋相手全体CT+1"},
       "ストームボルテックス":{icon:"⚡🌪️",type:"special",power:0,damage:1,cooldown:3,isNew:false,stageEnv:"haste",desc:"「加速」へ変更＋自分手札CT-1",lv2Desc:"「加速」へ変更＋相手CT+1＋自分手札CT-1",lv3Desc:"「加速」へ変更＋全手札CT-1＋相手全体CT+2"},
@@ -225,6 +231,267 @@
       draftSelected: [],
       draftOnComplete: null
     };
+
+    //　事前手札選択
+    const CUSTOM_HAND_STORAGE_KEY = 'janken_saved_custom_hand_v1';
+
+    let selectedCustomSlots = {
+        rock: null,
+        scissors: null,
+        paper: null,
+        special: null
+    };
+
+    function ensureCustomHandModalBody() {
+      const modal = document.getElementById("hand-select-modal");
+      if (!modal) return null;
+      const content = modal.querySelector(".modal-content");
+      if (!content) return null;
+
+      if (!document.getElementById("custom-hand-count")) {
+        const countEl = document.createElement("p");
+        countEl.id = "custom-hand-count";
+        countEl.style.marginTop = "8px";
+        const actions = content.querySelector(".modal-actions");
+        if (actions) content.insertBefore(countEl, actions);
+        else content.appendChild(countEl);
+      }
+      return modal;
+    }
+
+    function updateCustomHandPreviewBadge() {
+      const statusEl = document.getElementById("custom-hand-status");
+      if (!statusEl) return;
+      statusEl.textContent = isValidCustomHand() ? "編成済み" : "未編成";
+    }
+
+    // 1. 保存データの読み込み・保存
+    function loadSavedCustomHand() {
+        try {
+            const raw = localStorage.getItem(CUSTOM_HAND_STORAGE_KEY);
+            if (raw) {
+                selectedCustomSlots = { ...selectedCustomSlots, ...JSON.parse(raw) };
+            }
+        } catch (e) {
+            console.warn('カスタム手札の読み込みに失敗:', e);
+        }
+        updateCustomHandPreviewBadge();
+    }
+
+    function saveCustomHand() {
+        localStorage.setItem(CUSTOM_HAND_STORAGE_KEY, JSON.stringify(selectedCustomSlots));
+    }
+
+    // 2. カテゴリ別フィルタリング（特殊系は CT 2 以下のみ）
+    function getSelectableCardsByCategory(allCards) {
+        return {
+            rock: allCards.filter(c => c.type === 'rock'),
+            scissors: allCards.filter(c => c.type === 'scissors'),
+            paper: allCards.filter(c => c.type === 'paper'),
+            special: allCards.filter(c => c.type === 'special' && Number(c.ct ?? c.cooldown ?? 0) <= 2)
+        };
+    }
+
+    function isValidCustomHand(slots = selectedCustomSlots) {
+        if (!slots.rock || !slots.scissors || !slots.paper || !slots.special) {
+            return false;
+        }
+        const specialCt = Number(slots.special.ct ?? slots.special.cooldown ?? 0);
+        return specialCt <= 2;
+    }
+
+    function getCustomHandSelectionNames() {
+      if (!isValidCustomHand()) return null;
+      return {
+        rock: selectedCustomSlots.rock.name,
+        scissors: selectedCustomSlots.scissors.name,
+        paper: selectedCustomSlots.paper.name,
+        special: selectedCustomSlots.special.name
+      };
+    }
+
+    function createCustomHandDeck(selection = getCustomHandSelectionNames()) {
+      if (!selection || typeof selection !== "object") return null;
+      const expectedTypes = { rock: "rock", scissors: "scissors", paper: "paper", special: "special" };
+      const names = Object.entries(expectedTypes).map(([slot, type]) => {
+        const name = typeof selection[slot] === "string" ? selection[slot] : selection[slot]?.name;
+        const info = HAND_DATA[name];
+        if (!name || !info || info.type !== type) return null;
+        if (type === "special" && Number(info.cooldown ?? 0) > 2) return null;
+        return name;
+      });
+      if (names.some(name => !name)) return null;
+      return names.map(name => createCardObj(name, 1, 0, 0));
+    }
+
+    // 3. タイトル画面側の選択中手札プレビュー更新
+      /* =========================================================
+      [修正箇所] 事前手札選択モーダル（#hand-select-modal）の状態管理・開閉・選択・確定
+      [修正内容]
+        1. maxCount を customHandMaxCount で一元管理し、渡し忘れによるズレを防止
+        2. 各カードに一意の _handSelectKey を付与し、重複名・並び順変化での誤選択を防止
+        3. モーダルクローズ時は選択状態のみクリアし、オープン時にコールバックを確実にセット
+        4. クリック時は対象ボタンの selected クラスと枚数表示のみ更新するよう軽量化
+      ========================================================= */
+      let customHandPool = [];
+      let selectedCustomHandKeys = [];
+      let customHandMaxCount = 5;
+      let onCustomHandConfirmedCallback = null;
+
+      function openCustomHandModal(cards = [], maxCount = 5, onConfirm = null) {
+        customHandMaxCount = Number.isFinite(Number(maxCount)) && Number(maxCount) > 0 ? Number(maxCount) : 5;
+        customHandPool = (Array.isArray(cards) ? cards : []).map((card, index) => ({
+          ...card,
+          _handSelectKey: card?._handSelectKey ?? `${String(card?.id ?? card?.name ?? "card")}__${index}`,
+        }));
+        selectedCustomHandKeys = customHandPool
+          .filter(card => selectedCustomSlots[card.type]?.name === card.name)
+          .map(card => card._handSelectKey);
+        onCustomHandConfirmedCallback = typeof onConfirm === "function" ? onConfirm : null;
+
+        const modal = document.getElementById("hand-select-modal");
+        if (!modal) return;
+
+        // This modal is opened directly from the setup button, so bind its
+        // actions here instead of relying on the otherwise-unused initializer.
+        const cancelBtn = document.getElementById("cancel-custom-hand-btn");
+        const confirmBtn = document.getElementById("confirm-custom-hand-btn");
+        if (cancelBtn) cancelBtn.onclick = closeCustomHandModal;
+        if (confirmBtn) confirmBtn.onclick = confirmCustomHandSelection;
+
+        renderCustomHandGrid();
+        updateCustomHandStatus();
+        modal.classList.remove("hidden");
+      }
+
+      function closeCustomHandModal() {
+        const modal = document.getElementById("hand-select-modal");
+        if (modal) {
+          modal.classList.add("hidden");
+        }
+        selectedCustomHandKeys = [];
+      }
+
+      function renderCustomHandGrid() {
+        const categories = getSelectableCardsByCategory(customHandPool);
+        Object.entries(categories).forEach(([type, cards]) => {
+          const pool = document.getElementById(`custom-pool-${type}`);
+          if (!pool) return;
+          pool.replaceChildren();
+
+          cards.forEach(card => {
+            const cardKey = card._handSelectKey;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "custom-hand-card";
+            btn.dataset.cardKey = cardKey;
+            btn.setAttribute("aria-pressed", String(selectedCustomHandKeys.includes(cardKey)));
+            if (selectedCustomHandKeys.includes(cardKey)) btn.classList.add("selected");
+
+            const titleEl = document.createElement("strong");
+            titleEl.textContent = card.name ?? "名称未設定";
+            const costEl = document.createElement("span");
+            costEl.textContent = `COST: ${card.cost ?? card.ct ?? 0}`;
+            btn.append(titleEl, costEl);
+
+            btn.addEventListener("click", () => {
+              const selectedIndex = selectedCustomHandKeys.indexOf(cardKey);
+              if (selectedIndex >= 0) {
+                selectedCustomHandKeys.splice(selectedIndex, 1);
+              } else {
+                const currentCategoryCard = customHandPool.find(item =>
+                  item.type === type && selectedCustomHandKeys.includes(item._handSelectKey)
+                );
+                if (currentCategoryCard) {
+                  selectedCustomHandKeys = selectedCustomHandKeys.filter(key => key !== currentCategoryCard._handSelectKey);
+                }
+                if (selectedCustomHandKeys.length >= customHandMaxCount) return;
+                selectedCustomHandKeys.push(cardKey);
+              }
+              renderCustomHandGrid();
+              updateCustomHandStatus();
+            });
+
+            pool.appendChild(btn);
+          });
+        });
+      }
+
+      function updateCustomHandStatus() {
+        const countEl = document.getElementById("custom-hand-count");
+        const confirmBtn = document.getElementById("confirm-custom-hand-btn");
+        const chosen = customHandPool.filter(card => selectedCustomHandKeys.includes(card._handSelectKey));
+        const slots = {
+          rock: chosen.find(card => card.type === "rock") || null,
+          scissors: chosen.find(card => card.type === "scissors") || null,
+          paper: chosen.find(card => card.type === "paper") || null,
+          special: chosen.find(card => card.type === "special") || null,
+        };
+        const isComplete = selectedCustomHandKeys.length === customHandMaxCount && isValidCustomHand(slots);
+        if (countEl) {
+          countEl.textContent = `${selectedCustomHandKeys.length} / ${customHandMaxCount} 枚選択中（各属性から1枚ずつ）`;
+        }
+        if (confirmBtn) {
+          confirmBtn.disabled = !isComplete;
+        }
+      }
+
+      function confirmCustomHandSelection() {
+        const chosenCards = customHandPool
+          .filter((card) => selectedCustomHandKeys.includes(card._handSelectKey))
+          .map(({ _handSelectKey, ...cleanCard }) => cleanCard); // [修正内容] 一時キーを除去して元のカード構造を維持
+        if (!isValidCustomHand({
+          rock: chosenCards.find(card => card.type === "rock") || null,
+          scissors: chosenCards.find(card => card.type === "scissors") || null,
+          paper: chosenCards.find(card => card.type === "paper") || null,
+          special: chosenCards.find(card => card.type === "special") || null,
+        })) return;
+
+        const callback = onCustomHandConfirmedCallback;
+        onCustomHandConfirmedCallback = null;
+        closeCustomHandModal();
+
+        if (typeof callback === "function") {
+          callback(chosenCards);
+        }
+      }
+
+      function initCustomHandModalEvents(allCards = [], maxCount = 5, onConfirm = null) {
+        customHandPool = Array.isArray(allCards) ? allCards : [];
+        customHandMaxCount = Number.isFinite(Number(maxCount)) && Number(maxCount) > 0 ? Number(maxCount) : 5;
+        onCustomHandConfirmedCallback = typeof onConfirm === "function" ? onConfirm : null;
+
+        const closeBtn = document.getElementById("close-hand-modal-btn");
+        const cancelBtn = document.getElementById("cancel-custom-hand-btn");
+        const confirmBtn = document.getElementById("confirm-custom-hand-btn");
+        const modal = document.getElementById("hand-select-modal");
+
+        if (closeBtn) closeBtn.onclick = closeCustomHandModal;
+        if (cancelBtn) cancelBtn.onclick = closeCustomHandModal;
+        if (confirmBtn) confirmBtn.onclick = confirmCustomHandSelection;
+
+        if (modal && !modal.dataset.backdropBound) {
+          modal.dataset.backdropBound = "true";
+          modal.addEventListener("click", (e) => {
+            if (e.target === modal) closeCustomHandModal();
+          });
+        }
+
+        updateCustomHandStatus();
+      }
+
+    // 5. ゲームモードが「手札選択（custom）」のときに手札を適用
+    function applyCustomHandIfSelected(gameMode, fallbackDeckGenerator) {
+        if (gameMode === 'custom' || gameMode === 'select') {
+            const customDeck = createCustomHandDeck();
+            if (!customDeck) {
+                alert('事前手札が未編成のため、先に「事前手札を編成する」から4枚選択してください。');
+                return null;
+            }
+            return customDeck;
+        }
+        return fallbackDeckGenerator();
+    }
 
     /*
      * 実戦型チュートリアルの進行表です。1要素が1画面/1操作に対応します。
@@ -1111,6 +1378,7 @@
       playerName: "",
       oppName: "対戦相手",
       guestCharKey: "guardian",
+      guestCustomHandSelection: null,
       myMove: null,
       oppMove: null,
       resolving: false,
@@ -1311,7 +1579,8 @@
           sendP2p({
             type: "hello",
             name: p2p.playerName,
-            charKey: config.char
+            charKey: config.char,
+            customHand: getCustomHandSelectionNames()
           });
         }
       });
@@ -1442,6 +1711,44 @@
       });
     }
 
+    // 8. オンライン再接続時の状態スナップショット保存＆復元
+    function captureReconnectSnapshot() {
+      if (!state || !state.pDeck) return null;
+      return {
+        state: JSON.parse(JSON.stringify(state)),
+        oppName: p2p.oppName,
+        playerName: p2p.playerName,
+        battleLogHtml: document.getElementById("battle-log")?.innerHTML || "",
+        playerClashText: document.getElementById("player-clash")?.textContent || "",
+        cpuClashText: document.getElementById("cpu-clash")?.textContent || ""
+      };
+    }
+
+    function restoreReconnectSnapshot(snapshot) {
+      if (!snapshot || !snapshot.state) return false;
+      state = JSON.parse(JSON.stringify(snapshot.state));
+      state.isInputLocked = false;
+      p2p.active = true;
+      p2p.myMove = null;
+      p2p.oppMove = null;
+      p2p.resolving = false;
+      if (snapshot.oppName) p2p.oppName = snapshot.oppName;
+      if (snapshot.playerName) p2p.playerName = snapshot.playerName;
+      document.getElementById("player-char-tag").textContent = CHARACTERS[state.pCharKey]?.name || "";
+      document.getElementById("cpu-char-tag").textContent = CHARACTERS[state.cCharKey]?.name || "";
+      enterBattleUi(p2p.playerName, p2p.oppName, p2p.roomCode);
+      if (snapshot.battleLogHtml) {
+        document.getElementById("battle-log").innerHTML = snapshot.battleLogHtml;
+      }
+      if (snapshot.playerClashText) document.getElementById("player-clash").textContent = snapshot.playerClashText;
+      if (snapshot.cpuClashText) document.getElementById("cpu-clash").textContent = snapshot.cpuClashText;
+      addLog("🔌 再接続に成功し、切断前の対戦状態を復元しました！", "#34d399");
+      render();
+      syncEnvironmentVisuals(true, "状態復元！");
+      syncP2pTurnTimer(true);
+      return true;
+    }
+
     /*
      * ホストが対戦設定を確定し、初期デッキを含む開始情報を両者へ適用します。
      * キャラクター・HP・環境などのランダム設定はここで一度だけ具体値にし、
@@ -1450,6 +1757,20 @@
     function hostSendMatchStart() {
       const turnTimeLimit = getP2pTurnLimit();
       if (turnTimeLimit === null) return;
+      const useCustomHand = config.initialHandMode === "select";
+      const hostCustomDeck = useCustomHand ? createCustomHandDeck() : null;
+      const guestCustomDeck = useCustomHand
+        ? createCustomHandDeck(p2p.guestCustomHandSelection)
+        : null;
+      if (useCustomHand && !hostCustomDeck) {
+        showToast("P2P対戦で使う事前手札を先に編成してください。");
+        return;
+      }
+      if (useCustomHand && !guestCustomDeck) {
+        sendP2p({ type: "handSelectionRequired" });
+        showToast("相手が事前手札を編成していないため、対戦を開始できません。");
+        return;
+      }
       const charKeys = Object.keys(CHARACTERS);
       const hCharKey = resolveRandomSetting(config.char, charKeys);
       const gCharKey = resolveRandomSetting(p2p.guestCharKey || "guardian", charKeys);
@@ -1479,7 +1800,7 @@
           hp: maxHp + hChar.hpMod,
           maxHp: maxHp + hChar.hpMod,
           maxHand: hChar.maxHand,
-          deck: initialDeck(hCharKey, config.initialHandMode)
+          deck: useCustomHand ? hostCustomDeck : initialDeck(hCharKey, config.initialHandMode)
         },
         guest: {
           name: p2p.oppName,
@@ -1487,7 +1808,7 @@
           hp: maxHp + gChar.hpMod,
           maxHp: maxHp + gChar.hpMod,
           maxHand: gChar.maxHand,
-          deck: initialDeck(gCharKey, config.initialHandMode)
+          deck: useCustomHand ? guestCustomDeck : initialDeck(gCharKey, config.initialHandMode)
         }
       };
       sendP2p(initPayload);
@@ -1536,6 +1857,48 @@
       fillRematchSelect("rematch-turns", [["random", "🎲 ランダム"], ["0", "無制限"], ["10", "10ターン"], ["15", "15ターン"], ["20", "20ターン"]], config.maxTurns);
       fillRematchSelect("rematch-hand", [["normal", "キャラクター固有"], ["random", "🎲 ランダム手札"]], config.initialHandMode);
       fillRematchSelect("rematch-draft", [["random", "🎲 ランダム"], ["off", "OFF"], ["on", "ON"]], config.draftMode);
+    }
+
+    // 2. 初期手札生成（通常 / ランダム / 選択対応＆クロノマンサー・アルケミスト補正）
+    function initialDeck(charKey, handMode = "normal", selectedCards = null) {
+      let deck = [];
+      if (handMode === "select" && Array.isArray(selectedCards) && selectedCards.length > 0) {
+        deck = selectedCards.slice(0, 3).map(name => createCardObj(name, 1, 0, 0));
+      } else if (handMode === "random") {
+        const deckSize = charKey === "alchemist" ? 4 : 3;
+        const shuffled = [...CARD_POOL];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        deck = shuffled.slice(0, deckSize).map(name => createCardObj(name, 1, 0, 0));
+      } else {
+        deck = [
+          createCardObj(charKey === "chronomancer" ? "クロックグー" : "グー", 1, 0, 0),
+          createCardObj("チョキ", 1, 0, 0),
+          createCardObj("パー", 1, 0, 0)
+        ];
+        if (charKey === "alchemist") {
+          const n = SPECIAL_POOL[Math.floor(Math.random() * SPECIAL_POOL.length)];
+          deck.push(createCardObj(n, 1, 0, 0));
+        }
+      }
+      // ランダム・選択手札時のクロノマンサー／アルケミスト固有干渉
+      if (handMode !== "normal") {
+        if (charKey === "chronomancer") {
+          deck.forEach(card => {
+            card.fuseBonus = (card.fuseBonus || 0) + 1;
+            card.ct = 0;
+          });
+        } else if (charKey === "alchemist") {
+          const hasSpecial = deck.some(c => HAND_DATA[c.name]?.type === "special");
+          if (!hasSpecial && deck.length > 0) {
+            const spName = SPECIAL_POOL[Math.floor(Math.random() * SPECIAL_POOL.length)];
+            deck[deck.length - 1] = createCardObj(spName, 1, 0, 0);
+          }
+        }
+      }
+      return deck;
     }
 
     function openRematchSettings() {
@@ -1871,6 +2234,7 @@
     function enterBattleUi(myLabel, oppLabel, code) {
       document.getElementById("start-screen").style.display = "none";
       document.getElementById("game-screen").style.display = "flex";
+      setCustomHandControlsVisible(false);
       document.getElementById("game-screen").classList.remove("tutorial-practice-match");
       document.getElementById("btn-open-tutorial").style.display = "none";
       ["bonus-modal", "discard-modal", "forge-modal", "draft-modal", "gameover-modal", "rematch-settings-modal", "rematch-confirm-modal", "p2p-rules-modal"].forEach(id => document.getElementById(id).style.display = "none");
@@ -1902,9 +2266,13 @@
       if (msg.type === "hello" && p2p.role === "host") {
         p2p.oppName = sanitizeName(msg.name);
         p2p.guestCharKey = msg.charKey || "guardian";
+        const guestCustomDeck = createCustomHandDeck(msg.customHand);
+        p2p.guestCustomHandSelection = guestCustomDeck ? msg.customHand : null;
         hostSendMatchStart();
       } else if (msg.type === "matchStart") {
         applyMatchStartAsGuest(msg);
+      } else if (msg.type === "handSelectionRequired") {
+        showToast("ホストが事前手札を使用します。対戦前に4枚を編成してから再接続してください。");
       } else if (msg.type === "draftDone") {
         state.cDeck = msg.deck;
         (msg.logs || []).forEach(l => addLog(l.text, l.color || "#6ee7b7"));
@@ -2059,6 +2427,8 @@
         p2p.guestCharKey = Object.prototype.hasOwnProperty.call(CHARACTERS, msg.charKey)
           ? msg.charKey
           : "guardian";
+        const guestCustomDeck = createCustomHandDeck(msg.customHand);
+        p2p.guestCustomHandSelection = guestCustomDeck ? msg.customHand : null;
         hostSendMatchStart();
       } else if (msg.type === "rematchDecline") {
         p2p.rematchRequested = false;
@@ -2158,6 +2528,7 @@
      * ここで共通データから組み立てます。ゲーム中の各操作は専用関数へ委譲します。
      */
     document.addEventListener("DOMContentLoaded", () => {
+      loadSavedCustomHand();
       const charGrid = document.getElementById("char-options");
       const playerCharOptions = [
         ["random", { name:"🎲 ランダム", desc:"毎回ランダムに選択" }],
@@ -2176,6 +2547,29 @@
         });
         charGrid.appendChild(b);
       });
+
+      const openHandSelectBtn = document.getElementById("open-hand-select-btn");
+      if (openHandSelectBtn) {
+        openHandSelectBtn.addEventListener("click", () => {
+          ensureCustomHandModalBody();
+          const cards = Object.entries(HAND_DATA).map(([name, info], idx) => ({
+            id: `${name}_${idx}`,
+            name,
+            type: info.type,
+            ct: info.cooldown,
+            cost: info.cooldown
+          }));
+          openCustomHandModal(cards, 4, (chosen) => {
+            selectedCustomSlots.rock = chosen.find(c => c.type === "rock") || null;
+            selectedCustomSlots.scissors = chosen.find(c => c.type === "scissors") || null;
+            selectedCustomSlots.paper = chosen.find(c => c.type === "paper") || null;
+            selectedCustomSlots.special = chosen.find(c => c.type === "special") || null;
+            saveCustomHand();
+            updateCustomHandPreviewBadge();
+            showToast("事前手札を更新しました。");
+          });
+        });
+      }
 
       const cpuCharGrid = document.getElementById("cpu-char-options");
       const cpuCharOptions = [
@@ -2559,7 +2953,7 @@
           return;
         }
         config.char = charKey;
-        sendP2p({ type: "rematchAccept", charKey });
+        sendP2p({ type: "rematchAccept", charKey, customHand: getCustomHandSelectionNames() });
         document.getElementById("rematch-confirm-modal").style.display = "none";
         showToast("ホストが新しい対戦を開始するのを待っています。");
       });
@@ -2712,6 +3106,17 @@
         }
       });
       renderStep();
+    }
+
+    function attachAreaPin(selector, label) {
+      const target = selector === "#game-screen > .status-bar:nth-of-type(2)"
+        ? document.querySelectorAll("#game-screen > .status-bar")[0]
+        : document.querySelector(selector);
+      if (!target) return;
+      const pin = document.createElement("span");
+      pin.className = "tutorial-area-pin";
+      pin.textContent = label;
+      target.appendChild(pin);
     }
 
     /*
@@ -3411,25 +3816,17 @@
       }
       timer.style.display = "inline-block";
 
-      // const update = () => {
-      //   const remainingMs = Math.max(0, p2pTurnDeadline - Date.now());
-      //   const seconds = Math.ceil(remainingMs / 1000);
-      //   timer.textContent = `⏱️ 残り ${seconds} 秒`;
-      //   timer.classList.toggle("urgent", seconds <= 5);
-      //   updateP2pRulesSummary();
-      //   updateP2pRulesSummary();
-      //   if (seconds > 0) return;
-      //   clearInterval(p2pTurnTimerInterval);
-      //   p2pTurnTimerInterval = null;
-      //   const expiredTurn = p2pTurnTimerTurn;
-      //   window.setTimeout(() => submitP2pTimeoutAction(expiredTurn), 0);
-      // };
-
-      // 【syncP2pTurnTimer 内 update() の修正後】
       const update = () => {
-        const remain = Math.max(0, Math.ceil((p2p.turnDeadline - Date.now()) / 1000));
-        if (timerEl) timerEl.textContent = `${remain}s`;
+        const remainingMs = Math.max(0, p2pTurnDeadline - Date.now());
+        const seconds = Math.ceil(remainingMs / 1000);
+        timer.textContent = `⏱️ 残り ${seconds} 秒`;
+        timer.classList.toggle("urgent", seconds <= 5);
         updateP2pRulesSummary();
+        if (seconds > 0) return;
+        clearInterval(p2pTurnTimerInterval);
+        p2pTurnTimerInterval = null;
+        const expiredTurn = p2pTurnTimerTurn;
+        window.setTimeout(() => submitP2pTimeoutAction(expiredTurn), 0);
       };
 
       if (p2pTurnTimerInterval !== null) clearInterval(p2pTurnTimerInterval);
@@ -3458,35 +3855,16 @@
       return value === "random" ? pickRandom(options) : value;
     }
 
-    function initialDeck(charKey, handMode = "normal") {
-      if (handMode === "random") {
-        const deckSize = charKey === "alchemist" ? 4 : 3;
-        const shuffled = [...CARD_POOL];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-        }
-        return shuffled.slice(0, deckSize).map(name => createCardObj(name, 1, 0, 0));
-      }
-
-      const deck = [
-        createCardObj(charKey === "chronomancer" ? "クロックグー" : "グー", 1, 0, 0),
-        createCardObj("チョキ", 1, 0, 0),
-        createCardObj("パー", 1, 0, 0)
-      ];
-      if (charKey === "alchemist") {
-        const n = SPECIAL_POOL[Math.floor(Math.random() * SPECIAL_POOL.length)];
-        deck.push(createCardObj(n, 1, 0, 0));
-      }
-      return deck;
-    }
-
     /*
      * 新しいCPU戦または練習戦の開始点です。
      * UI/戦術の一時状態をリセットし、設定値を具体化してstateを作成してから、
      * キャラクター・デッキ・画面を初期化します。練習戦では通常設定を固定値で上書きします。
      */
     function startGame(difficulty, tutorialMode = false) {
+      if (!tutorialMode && config.initialHandMode === "select" && !isValidCustomHand()) {
+        alert("初期手札を選択する前に、事前手札を編成してください。");
+        return;
+      }
       clearP2pTurnTimer();
       tutorialPractice = { active: tutorialMode, step: 0, snapshots: [] };
       p2p.active = false;
@@ -3523,8 +3901,17 @@
         cMaxHand: cChar.maxHand,
         pHp: maxHp + pChar.hpMod,
         cHp: maxHp + cChar.hpMod,
-        pDeck: initialDeck(pCharKey, tutorialMode ? "normal" : config.initialHandMode),
-        cDeck: initialDeck(cKey, tutorialMode ? "normal" : config.initialHandMode),
+        pDeck: applyCustomHandIfSelected(
+          tutorialMode ? "normal" : config.initialHandMode,
+          () => initialDeck(pCharKey, tutorialMode ? "normal" : config.initialHandMode)
+        ),
+        cDeck: applyCustomHandIfSelected(
+          tutorialMode ? "normal" : config.initialHandMode,
+          () => initialDeck(
+            cKey,
+            tutorialMode || config.initialHandMode === "select" ? "normal" : config.initialHandMode
+          )
+        ),
         pSecret: null,
         cSecret: null,
         pFogShield: 0,
@@ -3566,6 +3953,7 @@
       document.getElementById("cpu-char-tag").textContent = cChar.name;
       document.getElementById("start-screen").style.display = "none";
       document.getElementById("game-screen").style.display = "flex";
+      setCustomHandControlsVisible(false);
       document.getElementById("game-screen").classList.toggle("tutorial-practice-match", tutorialMode);
       document.getElementById("btn-open-tutorial").style.display = "none";
       ["bonus-modal", "discard-modal", "forge-modal", "draft-modal", "gameover-modal"].forEach(id => document.getElementById(id).style.display = "none");
@@ -3587,6 +3975,11 @@
       }
     }
 
+    function setCustomHandControlsVisible(visible) {
+      const controls = document.querySelector(".custom-hand-controls");
+      if (controls) controls.style.display = visible ? "" : "none";
+    }
+
     function resetToTitle() {
       document.getElementById("game-screen").style.display = "none";
       document.getElementById("btn-p2p-rules").style.display = "none";
@@ -3594,6 +3987,7 @@
       document.getElementById("game-screen").classList.remove("tutorial-practice-match");
       ["bonus-modal", "discard-modal", "forge-modal", "draft-modal", "gameover-modal"].forEach(id => document.getElementById(id).style.display = "none");
       document.getElementById("start-screen").style.display = "";
+      setCustomHandControlsVisible(true);
       document.getElementById("btn-open-tutorial").style.display = "";
       tutorialPractice = { active: false, step: 0, snapshots: [] };
       if (state) state.tutorialMode = false;
@@ -4954,6 +5348,8 @@
         return;
       }
 
+
+
       const pPlayable = playable(state.pDeck, state.pLock);
       const cPlayable = playable(state.cDeck, state.cLock);
       if (pAct.mode === "pass" && !pPlayable.length && cAct.mode === "pass" && !cPlayable.length) {
@@ -4963,6 +5359,7 @@
         render();
         return;
       }
+
       if (pAct.mode === "pass" && !pPlayable.length) {
         state.pHp -= 1;
         state.pLastLost = true;
@@ -5829,6 +6226,7 @@
       // P2Pオンライン対戦中のみ表示（CPU戦・チュートリアルでは非表示）
       const isOnlineMatch = Boolean(state && state.difficulty === "p2p");
       chatPanel.style.display = isOnlineMatch ? "" : "none";
+      document.getElementById("game-screen")?.classList.toggle("p2p-match-layout", isOnlineMatch);
     }
 
     function toggleBattleLogModal(forceOpen) {
@@ -5901,6 +6299,23 @@
       if (countEl) countEl.textContent = String(body.children.length);
       if (document.getElementById("battle-log-modal").style.display === "flex") {
         body.scrollTop = body.scrollHeight;
+      }
+    }
+
+    // 6. HPバーの色変化（緑 → 黄 → 赤）
+    function applyHpBarVisual(barEl, textEl, hp, maxHp) {
+      if (!barEl) return;
+      const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+      barEl.style.width = `${ratio * 100}%`;
+      barEl.classList.remove("hp-mid", "hp-low");
+      if (ratio <= 0.25) {
+        barEl.classList.add("hp-low");
+        if (textEl) textEl.style.color = "#fca5a5";
+      } else if (ratio <= 0.5) {
+        barEl.classList.add("hp-mid");
+        if (textEl) textEl.style.color = "#fde047";
+      } else {
+        if (textEl) textEl.style.color = "#6ee7b7";
       }
     }
 
@@ -6074,14 +6489,17 @@
       cpuHandEl.innerHTML = "";
 
       if (state.tutorialMode && tutorialPractice.active) {
+        const canSeeOppCards = Boolean(state.pRevealTurns > 0) || (state.tutorialMode && tutorialPractice.active);
         const canSeeOppCt = state.env !== "fog" || state.pRevealTurns > 0;
+        if (canSeeOppCards) {
         state.cDeck.forEach(c => {
           const info = HAND_DATA[c.name];
           const d = document.createElement("div");
           d.className = `card cpu-card type-${info.type} ${cardClassByLv(c.lv)}`;
           d.innerHTML = `
             <div>
-              <div class="card-title"><span>${info.icon} ${c.name}</span><span class="badge-group">${lvBadgeHtml(c.lv, c.fuseBonus)}</span></div>
+              <div class="card-title"><span>👁️ ${info.icon} ${c.name}</span><span class="badge-group">${lvBadgeHtml(c.lv, c.fuseBonus)}</span></div>
+              <div class="card-desc">${cardActiveDesc(c)}</div>
             </div>
             <div style="font-size:.7rem;color:#93c5fd">基本CT: ${cooldown(c, state.cCharKey)}T</div>
           `;
@@ -6089,6 +6507,8 @@
           else if (!canSeeOppCt) d.innerHTML += `<div class="ct-overlay">⏳ CT ???</div>`;
           cpuHandEl.appendChild(d);
         });
+        }
+
       } else {
         // 通常対戦時はグー系・チョキ系・パー系・特殊系の枚数のみ表示
         const counts = { rock: 0, scissors: 0, paper: 0, special: 0 };
