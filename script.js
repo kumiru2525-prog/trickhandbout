@@ -737,7 +737,7 @@
         focusSelector: ".tactical-row",
         title: "【応用6】伏せ札をセットする",
         actionHint: "①「📥 伏せ札セットモード」を押し、②手札の「💚 ヒールパー」を選んでください。",
-        description: "手札を1枚伏せておけます（セットしたターンは勝負せず、他カードのCTだけ進みます）。"
+        description: "手札を1枚伏せておけます（セットしたターンはパス扱いとなり、相手がカードを出すとそのカードのダメージを受けます）。"
       },
       {
         type: "secretPlay",
@@ -1421,34 +1421,42 @@
       );
     }
 
-    function executeHandesEyeEffect(state, attackerSide, defenderSide, pushLog) {
-      const defenderHand = state?.[defenderSide]?.hand;
-      const defenderDeck =
-        defenderSide === "p" ? state?.cDeck : state?.pDeck;
+    function executeHandesEyeEffect(state, attackerSide, defenderSide, level, pushLog) {
+      const defenderDeck = state?.[`${defenderSide}Deck`];
+      const pool = Array.isArray(defenderDeck) ? defenderDeck : [];
+      const revealKey = attackerSide === "p" ? "pRevealTurns" : "cRevealTurns";
+      if (state && revealKey in state) {
+        // 次の行動を選ぶ間、看破した手札を画面に表示します。
+        state[revealKey] = Math.max(state[revealKey] || 0, 2);
+      }
 
-      // 対象候補（手札優先、なければデッキから取得する例）
-      const pool = Array.isArray(defenderHand) && defenderHand.length > 0
-        ? defenderHand
-        : Array.isArray(defenderDeck)
-          ? defenderDeck
-          : [];
+      const cardNameOf = card => typeof card === "string"
+        ? card
+        : card?.name || card?.id || "カード";
+      const revealedCards = pool.map(card => {
+        const cardName = cardNameOf(card);
+        const info = HAND_DATA[cardName];
+        const levelLabel = card && typeof card === "object" && Number.isFinite(card.lv)
+          ? ` Lv.${card.lv}`
+          : "";
+        return `${info?.name || cardName}${levelLabel}`;
+      });
 
-      if (pool.length === 0) {
-        pushLog?.("ハンデスアイ：対象となる相手のカードがありませんでした。");
+      if (revealedCards.length > 0) {
+        pushLog?.(`ハンデスアイ（Lv.${level}）：相手の手札を看破！ ${revealedCards.join("、")}`);
+      }
+
+      if (pool.length <= 1) {
+        pushLog?.("ハンデスアイ：相手の手札が1枚以下のため、削除できませんでした。");
         return;
       }
 
       const targetIndex = Math.floor(Math.random() * pool.length);
       const [removedCard] = pool.splice(targetIndex, 1);
-      const cardName =
-        typeof removedCard === "string"
-          ? removedCard
-          : removedCard?.name || removedCard?.id || "カード";
+      const cardName = cardNameOf(removedCard);
 
       const info = HAND_DATA[cardName];
-      pushLog?.(
-        `ハンデスアイ発動！相手の「${info?.name || cardName}」を1枚手札から除外しました。`
-      );
+      pushLog?.(`ハンデスアイ（Lv.${level}）発動！相手の「${info?.name || cardName}」を手札から除外しました。`);
     }
 
 
@@ -3857,6 +3865,24 @@
       return deck.filter(c => canPlayCard(c, lock));
     }
 
+    function getForcedPassDamage(card, charge, charKey, hp, od = "none", env = "normal") {
+      const info = card && HAND_DATA[card.name];
+      if (!info) return 0;
+      let damage = Math.max(1, Number(info.damage) || 0);
+      if (card.name === "ボム") damage = card.lv >= 3 ? 3 : (card.lv >= 2 ? 2 : 1);
+      else if (card.name === "呪いの人形") damage = card.lv >= 3 ? 4 : (card.lv >= 2 ? 3 : 2);
+      else if (card.name === "アンカー" || card.name === "ハンデスアイ") damage = card.lv >= 2 ? 2 : 1;
+      else if (card.name === "カオスダイス") damage = card.lv >= 3 ? 4 : (card.lv >= 2 ? 3 : 2);
+      else if (card.name === "デュアルブレイカー") damage = card.lv >= 3 ? 4 : (card.lv >= 2 ? 3 : 2);
+      if (env === "heat" && info.type === "paper") damage += 1;
+      if (env === "fog" && info.type === "scissors") damage += 1;
+      if (env === "seal" && info.type === "rock") damage += 1;
+      damage += Math.max(0, Number(charge) || 0);
+      if (charKey === "berserker" && hp <= 2) damage += 1;
+      if (od === "overkill") damage += 2;
+      return damage;
+    }
+
     /*
      * ターンタイマーの表示・interval・期限をまとめて解除します。
      * ターン終了や入力待ちでない場面に古いタイマーが残り、自動行動するのを防ぎます。
@@ -4416,7 +4442,9 @@
         nextPLock: null, nextCLock: null,
         pEffect: null, cEffect: null,
         pRevealTurns: 0, cRevealTurns: 0,
-        pHandesEye: false, cHandesEye: false,
+        pHandesEye: pc.name === "ハンデスアイ", cHandesEye: cc.name === "ハンデスアイ",
+        pHandesEyeLevel: pc.name === "ハンデスアイ" ? pc.lv : 0,
+        cHandesEyeLevel: cc.name === "ハンデスアイ" ? cc.lv : 0,
         stageMsg: "", comboMsgs: [], msg: "あいこ！"
       };
 
@@ -5426,62 +5454,55 @@
         cSettingSecret = true;
       }
 
-      if (pSettingSecret || cSettingSecret) {
-        const pDesc = pSettingSecret ? "🕵️ 伏せ札セット" : (pAct.mode === "pass" ? "パス" : `${HAND_DATA[state.pDeck[pAct.index]?.name]?.icon || ""} ${state.pDeck[pAct.index]?.name || ""}`);
-        const cDesc = cSettingSecret ? "🕵️ 伏せ札セット" : (cAct.mode === "pass" ? "パス" : (cAct.mode === "playSecret" ? "🕵️ 伏せ札起動" : `${HAND_DATA[state.cDeck[cAct.index]?.name]?.icon || ""} ${state.cDeck[cAct.index]?.name || ""}`));
-        document.getElementById("player-clash").textContent = `あなた: ${pDesc}`;
-        document.getElementById("cpu-clash").textContent = `CPU: ${cDesc}`;
-
-        const skipIdxP = (!pSettingSecret && pAct.mode === "playHand") ? pAct.index : -1;
-        const skipIdxC = (!cSettingSecret && cAct.mode === "playHand") ? cAct.index : -1;
-        state.pDeck.forEach((c, i) => { if (i !== skipIdxP && c.ct > 0) c.ct = Math.max(0, c.ct - (state.env === "haste" ? 2 : 1)); });
-        state.cDeck.forEach((c, i) => { if (i !== skipIdxC && c.ct > 0) c.ct = Math.max(0, c.ct - (state.env === "haste" ? 2 : 1)); });
-
-        if (pSettingSecret) addLog("🕵️ あなたはシークレット伏せ札をセットした！", "#c7d2fe");
-        if (cSettingSecret) addLog("🕵️ CPUがシークレット伏せ札をセットした！", "#c7d2fe");
+      const pPlayable = playable(state.pDeck, state.pLock);
+      const cPlayable = playable(state.cDeck, state.cLock);
+      if (pSettingSecret) addLog("🕵️ あなたはシークレット伏せ札をセットした（このターンはパス）。", "#c7d2fe");
+      if (cSettingSecret) addLog("🕵️ CPUがシークレット伏せ札をセットした（このターンはパス）。", "#c7d2fe");
+      const pPassed = pAct.mode === "pass" || pSettingSecret;
+      const cPassed = cAct.mode === "pass" || cSettingSecret;
+      if (pPassed || cPassed) {
+        let outcome = "draw", pDmgTaken = 0, cDmgTaken = 0;
+        let pAttacker = null, cAttacker = null;
+        if (pPassed && !cPassed) {
+          cAttacker = cAct.mode === "playSecret" ? { ...state.cSecret, ct: 0 } : state.cDeck[cAct.index];
+          if (cAct.mode === "playSecret") state.cSecret = null;
+          cDmgTaken = getForcedPassDamage(cAttacker, state.charge, state.cCharKey, state.cHp, cAct.od, state.env);
+          state.pHp -= cDmgTaken; state.pLastLost = true; state.cLastLost = false;
+          state.cLastType = HAND_DATA[cAttacker.name].type; state.cLastPower = getHandPower(cAttacker);
+          outcome = "cWin";
+          addLog(`T${state.turn}: あなたはパスで強制敗北。${cAttacker.name}の攻撃を受けて${cDmgTaken}ダメージ！`, "#f87171");
+        } else if (cPassed && !pPassed) {
+          pAttacker = pAct.mode === "playSecret" ? { ...state.pSecret, ct: 0 } : state.pDeck[pAct.index];
+          if (pAct.mode === "playSecret") state.pSecret = null;
+          pDmgTaken = getForcedPassDamage(pAttacker, state.charge, state.pCharKey, state.pHp, pAct.od, state.env);
+          state.cHp -= pDmgTaken; state.cLastLost = true; state.pLastLost = false;
+          state.pLastType = HAND_DATA[pAttacker.name].type; state.pLastPower = getHandPower(pAttacker);
+          outcome = "pWin";
+          addLog(`T${state.turn}: CPUがパスで強制敗北。あなたの${pAttacker.name}が命中し${pDmgTaken}ダメージ！`, "#34d399");
+        } else {
+          state.pHp -= 1; state.cHp -= 1;
+          pDmgTaken = 1; cDmgTaken = 1;
+          state.pLastLost = true; state.cLastLost = true;
+          addLog(`T${state.turn}: 双方パスで強制敗北。それぞれ1ダメージ！`, "#f87171");
+        }
+        const pClashText = pPassed ? "パス" : `${HAND_DATA[pAttacker.name].icon} ${pAttacker.name}`;
+        const cClashText = cPassed ? "パス" : `${HAND_DATA[cAttacker.name].icon} ${cAttacker.name}`;
+        document.getElementById("player-clash").textContent = `あなた: ${pClashText}`;
+        document.getElementById("cpu-clash").textContent = `CPU: ${cClashText}`;
+        if (pAttacker && pAct.mode === "playHand") tickCooldown(state.pDeck, pAttacker, state.pCharKey, state.env);
+        else tickCooldown(state.pDeck, null, state.pCharKey, state.env);
+        if (cAttacker && cAct.mode === "playHand") tickCooldown(state.cDeck, cAttacker, state.cCharKey, state.env);
+        else tickCooldown(state.cDeck, null, state.cCharKey, state.env);
+        if (outcome !== "draw") state.charge = 0;
         tickRevealTurns();
+        triggerCrashImpact({ outcome, pDmgTaken, cDmgTaken, damageBreakdown: outcome === "cWin" ? `パスにより相手が強制勝利：${cDmgTaken}ダメージ` : (outcome === "pWin" ? `パスによりあなたが強制勝利：${pDmgTaken}ダメージ` : "双方パス") });
         advanceTurnAndEnv();
+        if (checkGameOver(false)) return;
+        if (outcome === "pWin") awardCpuDefeatBonus();
         if (state.tutorialMode && tutorialPractice.active &&
             TUTORIAL_PRACTICE_STEPS[tutorialPractice.step]?.type === "secretSet" && pSettingSecret) {
           advanceTutorialPracticeSequence();
         }
-        render();
-        return;
-      }
-
-
-
-      const pPlayable = playable(state.pDeck, state.pLock);
-      const cPlayable = playable(state.cDeck, state.cLock);
-      if (pAct.mode === "pass" && !pPlayable.length && cAct.mode === "pass" && !cPlayable.length) {
-        addLog(`T${state.turn}: 双方出せる手がなくパス。`);
-        tickRevealTurns();
-        advanceTurnAndEnv();
-        render();
-        return;
-      }
-
-      if (pAct.mode === "pass" && !pPlayable.length) {
-        state.pHp -= 1;
-        state.pLastLost = true;
-        state.cLastLost = false;
-        addLog(`T${state.turn}: 出せる手がなくパス（不戦敗で1ダメ）。`, "#f87171");
-        triggerCrashImpact({ outcome: "cWin", pDmgTaken: 1 });
-        tickRevealTurns();
-        advanceTurnAndEnv();
-        if (!checkGameOver(false)) render();
-        return;
-      }
-      if (cAct.mode === "pass" && !cPlayable.length) {
-        state.cHp -= 1;
-        state.cLastLost = true;
-        state.pLastLost = false;
-        addLog(`T${state.turn}: CPUがパス（不戦敗で1ダメ）。`, "#34d399");
-        triggerCrashImpact({ outcome: "pWin", cDmgTaken: 1 });
-        tickRevealTurns();
-        advanceTurnAndEnv();
-        if (checkGameOver(false)) return;
-        awardCpuDefeatBonus();
         render();
         return;
       }
@@ -5706,61 +5727,110 @@
         gSettingSecret = true;
       }
 
-      if (hSettingSecret || gSettingSecret) {
-        const hDesc = hSettingSecret ? "🕵️ 伏せ札セット" : (hAct.mode === "pass" ? "パス" : (hAct.mode === "playSecret" ? "🕵️ 伏せ札起動" : `${HAND_DATA[state.pDeck[hAct.index]?.name]?.icon || ""} ${state.pDeck[hAct.index]?.name || ""}`));
-        const gDesc = gSettingSecret ? "🕵️ 伏せ札セット" : (gAct.mode === "pass" ? "パス" : (gAct.mode === "playSecret" ? "🕵️ 伏せ札起動" : `${HAND_DATA[state.cDeck[gAct.index]?.name]?.icon || ""} ${state.cDeck[gAct.index]?.name || ""}`));
-        document.getElementById("player-clash").textContent = `${p2p.playerName}: ${hDesc}`;
-        document.getElementById("cpu-clash").textContent = `${p2p.oppName}: ${gDesc}`;
-
-        const skipH = (!hSettingSecret && hAct.mode === "playHand") ? hAct.index : -1;
-        const skipG = (!gSettingSecret && gAct.mode === "playHand") ? gAct.index : -1;
-        state.pDeck.forEach((c, i) => { if (i !== skipH && c.ct > 0) c.ct = Math.max(0, c.ct - (state.env === "haste" ? 2 : 1)); });
-        state.cDeck.forEach((c, i) => { if (i !== skipG && c.ct > 0) c.ct = Math.max(0, c.ct - (state.env === "haste" ? 2 : 1)); });
-        tickRevealTurns();
-        if (hSettingSecret) pushLog(`🕵️ ${p2p.playerName} がシークレット伏せ札をセット！`, "#c7d2fe");
-        if (gSettingSecret) pushLog(`🕵️ ${p2p.oppName} がシークレット伏せ札をセット！`, "#c7d2fe");
-
-        const nextTurn = state.turn + 1;
-        let nextEnv = state.env;
-        if (state.envMode === "random" && (nextTurn - 1) % 3 === 0) {
-          const pool = ENV_KEYS.filter(k => k !== state.env);
-          nextEnv = pool[Math.floor(Math.random() * pool.length)];
-          pushLog(`🎲 定期フィールド変化！「${ENVIRONMENTS[nextEnv].name}」へ移行！`, "#fbbf24");
-        }
-        state.turn = nextTurn;
-        state.env = nextEnv;
-        advanceFieldRulesForNextTurn().forEach(entry => {
-          pushLog(entry.text, entry.color || "#c4b5fd");
-        });
-
-        const outPayload = {
-          type: "turnResult",
-          host: { hp: state.pHp, deck: state.pDeck, secret: state.pSecret, fogShield: state.pFogShield, lock: state.pLock, lastType: state.pLastType, lastPower: state.pLastPower, lastLost: state.pLastLost },
-          guest: { hp: state.cHp, deck: state.cDeck, secret: state.cSecret, fogShield: state.cFogShield, lock: state.cLock, lastType: state.cLastType, lastPower: state.cLastPower, lastLost: state.cLastLost },
-          env: state.env, fieldRules: state.fieldRules, bannedType: state.bannedType,
-          charge: state.charge, turn: state.turn,
-          hostRevealTurns: state.pRevealTurns, guestRevealTurns: state.cRevealTurns,
-          hostClashText: hDesc, guestClashText: gDesc,
-          logs, bonusFor: null, gameOver: false, timeUp: false,
-          hostImpact: { outcome: "none", pDmgTaken: 0, cDmgTaken: 0, pHeal: 0, cHeal: 0, chargeDelta: 0, chargeReset: false, usedOd: "none", isHighImpactCard: false },
-          guestImpact: { outcome: "none", pDmgTaken: 0, cDmgTaken: 0, pHeal: 0, cHeal: 0, chargeDelta: 0, chargeReset: false, usedOd: "none", isHighImpactCard: false }
-        };
-        sendP2p(outPayload);
-        state.isInputLocked = false;
-        setP2pBanner("");
-        p2p.resolving = false;
-        render();
-        syncEnvironmentVisuals(false);
-        syncP2pTurnTimer(true);
-        return;
-      }
-
       const hPlayable = playable(state.pDeck, state.pLock);
       const gPlayable = playable(state.cDeck, state.cLock);
       let pDmgTaken = 0, cDmgTaken = 0;
       let outcome = "none";
       let damageBreakdown = "";
       let usedOdH = false, usedOdG = false;
+
+      if (hSettingSecret) pushLog(`🕵️ ${p2p.playerName} が伏せ札をセット（このターンはパス）。`, "#c7d2fe");
+      if (gSettingSecret) pushLog(`🕵️ ${p2p.oppName} が伏せ札をセット（このターンはパス）。`, "#c7d2fe");
+      const hPassed = hAct.mode === "pass" || hSettingSecret;
+      const gPassed = gAct.mode === "pass" || gSettingSecret;
+      if (hPassed || gPassed) {
+        let hostAttacker = null, guestAttacker = null;
+        let hostClashText = hPassed ? "パス" : "";
+        let guestClashText = gPassed ? "パス" : "";
+        if (hPassed && !gPassed) {
+          guestAttacker = gAct.mode === "playSecret" ? { ...state.cSecret, ct: 0 } : state.cDeck[gAct.index];
+          if (gAct.mode === "playSecret") state.cSecret = null;
+          pDmgTaken = getForcedPassDamage(guestAttacker, state.charge, state.cCharKey, state.cHp, gAct.od, state.env);
+          state.pHp -= pDmgTaken; state.pLastLost = true; state.cLastLost = false;
+          state.cLastType = HAND_DATA[guestAttacker.name].type; state.cLastPower = getHandPower(guestAttacker);
+          outcome = "cWin";
+          guestClashText = `${p2p.oppName}: ${HAND_DATA[guestAttacker.name].icon} ${guestAttacker.name}`;
+          damageBreakdown = `パスにより${p2p.oppName}が強制勝利：${pDmgTaken}ダメージ`;
+          pushLog(`T${state.turn}: ${p2p.playerName} はパスで強制敗北。${guestAttacker.name}の攻撃を受けて${pDmgTaken}ダメージ！`, "#f87171");
+        } else if (gPassed && !hPassed) {
+          hostAttacker = hAct.mode === "playSecret" ? { ...state.pSecret, ct: 0 } : state.pDeck[hAct.index];
+          if (hAct.mode === "playSecret") state.pSecret = null;
+          cDmgTaken = getForcedPassDamage(hostAttacker, state.charge, state.pCharKey, state.pHp, hAct.od, state.env);
+          state.cHp -= cDmgTaken; state.cLastLost = true; state.pLastLost = false;
+          state.pLastType = HAND_DATA[hostAttacker.name].type; state.pLastPower = getHandPower(hostAttacker);
+          outcome = "pWin";
+          hostClashText = `${p2p.playerName}: ${HAND_DATA[hostAttacker.name].icon} ${hostAttacker.name}`;
+          damageBreakdown = `パスにより${p2p.playerName}が強制勝利：${cDmgTaken}ダメージ`;
+          pushLog(`T${state.turn}: ${p2p.oppName} はパスで強制敗北。${hostAttacker.name}が命中し${cDmgTaken}ダメージ！`, "#34d399");
+        } else {
+          outcome = "draw";
+          state.pHp -= 1; state.cHp -= 1;
+          pDmgTaken = 1; cDmgTaken = 1;
+          state.pLastLost = true; state.cLastLost = true;
+          pushLog(`T${state.turn}: 双方パスで強制敗北。それぞれ1ダメージ！`, "#f87171");
+        }
+        if (hostAttacker && hAct.mode === "playHand") tickCooldown(state.pDeck, hostAttacker, state.pCharKey, state.env);
+        else tickCooldown(state.pDeck, null, state.pCharKey, state.env);
+        if (guestAttacker && gAct.mode === "playHand") tickCooldown(state.cDeck, guestAttacker, state.cCharKey, state.env);
+        else tickCooldown(state.cDeck, null, state.cCharKey, state.env);
+        if (outcome !== "draw") state.charge = 0;
+        tickRevealTurns();
+        document.getElementById("player-clash").textContent = `${p2p.playerName}: ${hostClashText}`;
+        document.getElementById("cpu-clash").textContent = `${p2p.oppName}: ${guestClashText}`;
+        const hpEnded = state.pHp <= 0 || state.cHp <= 0;
+        const reachedMaxTurn = !hpEnded && state.maxTurns > 0 && state.turn >= state.maxTurns;
+        const isOver = hpEnded || reachedMaxTurn;
+        const bonusSlots = { host: !isOver && outcome === "cWin" ? 1 : 0, guest: !isOver && outcome === "pWin" ? 1 : 0 };
+        const hasBonus = bonusSlots.host > 0 || bonusSlots.guest > 0;
+        const bonusFor = bonusSlots.host ? "host" : (bonusSlots.guest ? "guest" : null);
+        p2p.pendingBonusSlots = bonusSlots;
+        p2p.hostBonusDone = bonusSlots.host === 0;
+        p2p.guestBonusDone = bonusSlots.guest === 0;
+        if (!isOver && !hasBonus) {
+          const nextTurn = state.turn + 1;
+          if (state.envMode === "random" && (nextTurn - 1) % 3 === 0) {
+            const pool = ENV_KEYS.filter(k => k !== state.env);
+            state.env = pool[Math.floor(Math.random() * pool.length)];
+            pushLog(`🎲 定期フィールド変化！「${ENVIRONMENTS[state.env].name}」へ移行！`, "#fbbf24");
+          }
+          state.turn = nextTurn;
+          advanceFieldRulesForNextTurn().forEach(entry => pushLog(entry.text, entry.color || "#c4b5fd"));
+        }
+        const hostImpact = { outcome, pDmgTaken, cDmgTaken, pHeal: 0, cHeal: 0, chargeDelta: 0, chargeReset: false, usedOd: "none", isHighImpactCard: false, damageBreakdown };
+        const guestImpact = { outcome: outcome === "pWin" ? "cWin" : (outcome === "cWin" ? "pWin" : outcome), pDmgTaken: cDmgTaken, cDmgTaken: pDmgTaken, pHeal: 0, cHeal: 0, chargeDelta: 0, chargeReset: false, usedOd: "none", isHighImpactCard: false, damageBreakdown };
+        sendP2p({
+          type: "turnResult",
+          host: { hp: state.pHp, deck: state.pDeck, secret: state.pSecret, fogShield: state.pFogShield, lock: state.pLock, lastType: state.pLastType, lastPower: state.pLastPower, lastLost: state.pLastLost },
+          guest: { hp: state.cHp, deck: state.cDeck, secret: state.cSecret, fogShield: state.cFogShield, lock: state.cLock, lastType: state.cLastType, lastPower: state.cLastPower, lastLost: state.cLastLost },
+          env: state.env, fieldRules: state.fieldRules, bannedType: state.bannedType, charge: state.charge, turn: state.turn,
+          hostRevealTurns: state.pRevealTurns, guestRevealTurns: state.cRevealTurns,
+          hostClashText, guestClashText, logs, bonusFor, bonusSlots, gameOver: isOver, timeUp: reachedMaxTurn,
+          hostImpact, guestImpact
+        });
+        p2p.resolving = false;
+        if (isOver) {
+          state.isInputLocked = true;
+          clearP2pTurnTimer();
+          setP2pBanner("");
+          showGameOver(reachedMaxTurn);
+        } else if (bonusSlots.host > 0) {
+          state.bonusSlotsRemaining = bonusSlots.host;
+          openBonusModal();
+        } else if (bonusSlots.guest > 0) {
+          state.isInputLocked = true;
+          setP2pBanner(`⏳ ${p2p.oppName} がボーナスカードを選択しています...`);
+        } else {
+          p2p.myMove = null;
+          p2p.oppMove = null;
+          uiState.selectedOd = "none";
+          uiState.setSecretMode = false;
+          state.isInputLocked = false;
+          setP2pBanner("");
+          render();
+          syncP2pTurnTimer(true);
+        }
+        return;
+      }
 
       if (hAct.mode === "pass" && !hPlayable.length && gAct.mode === "pass" && !gPlayable.length) {
         pushLog(`T${state.turn}: 双方出せる手がなくパス。`);
@@ -6467,8 +6537,14 @@
 
       document.getElementById("player-hp-text").textContent = `${Math.max(0, state.pHp)}/${state.pMaxHp}`;
       document.getElementById("cpu-hp-text").textContent = `${Math.max(0, state.cHp)}/${state.cMaxHp}`;
-      document.getElementById("player-hp-bar").style.width = `${Math.max(0, Math.min(100, (state.pHp / state.pMaxHp) * 100))}%`;
-      document.getElementById("cpu-hp-bar").style.width = `${Math.max(0, Math.min(100, (state.cHp / state.cMaxHp) * 100))}%`;
+      const updateHpBar = (bar, hp, maxHp) => {
+        const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+        bar.style.width = `${ratio * 100}%`;
+        bar.classList.toggle("hp-mid", ratio <= 0.5 && ratio > 0.25);
+        bar.classList.toggle("hp-low", ratio <= 0.25);
+      };
+      updateHpBar(document.getElementById("player-hp-bar"), state.pHp, state.pMaxHp);
+      updateHpBar(document.getElementById("cpu-hp-bar"), state.cHp, state.cMaxHp);
 
       document.getElementById("player-hand-count").textContent = state.pDeck.length;
       document.getElementById("player-hand-max").textContent = state.pMaxHand;
@@ -6600,10 +6676,15 @@
       const cpuHandEl = document.getElementById("cpu-hand");
       cpuHandEl.innerHTML = "";
 
-      if (state.tutorialMode && tutorialPractice.active) {
-        const canSeeOppCards = Boolean(state.pRevealTurns > 0) || (state.tutorialMode && tutorialPractice.active);
-        const canSeeOppCt = state.env !== "fog" || state.pRevealTurns > 0;
-        if (canSeeOppCards) {
+      const canSeeOppCards = state.pRevealTurns > 0 || (state.tutorialMode && tutorialPractice.active);
+      const canSeeOppCt = state.env !== "fog" || state.pRevealTurns > 0;
+      if (canSeeOppCards) {
+        if (state.cDeck.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "cpu-hand-summary";
+          empty.textContent = "相手の手札はありません。";
+          cpuHandEl.appendChild(empty);
+        }
         state.cDeck.forEach(c => {
           const info = HAND_DATA[c.name];
           const d = document.createElement("div");
@@ -6619,8 +6700,6 @@
           else if (!canSeeOppCt) d.innerHTML += `<div class="ct-overlay">⏳ CT ???</div>`;
           cpuHandEl.appendChild(d);
         });
-        }
-
       } else {
         // 通常対戦時はグー系・チョキ系・パー系・特殊系の枚数のみ表示
         const counts = { rock: 0, scissors: 0, paper: 0, special: 0 };
@@ -6675,7 +6754,8 @@
       const tutorialTarget = canHighlightTutorialCard
         ? (activeTutorialStep.playerCard || activeTutorialStep.secretCard)
         : null;
-      document.getElementById("pass-area").style.display = (!readyList.length && !state.pSecret && !state.isInputLocked) ? "block" : "none";
+      document.getElementById("pass-area").style.display =
+        (!state.isInputLocked && !(state.tutorialMode && tutorialPractice.active)) ? "block" : "none";
 
       if (!visibleHand.length) {
         const empty = document.createElement("div");

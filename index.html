@@ -303,8 +303,8 @@
           <div id="damage-breakdown" class="damage-breakdown" role="status" aria-live="polite"></div>
           <div id="p2p-status-banner" class="online-banner"></div>
           <div id="pass-area" style="display:none;position:relative;z-index:2;">
-            <p>⚠️ 出せる手が1つもありません！</p>
-            <button type="button" id="btn-pass-turn" class="btn-pass">パスしてターンを進める（不戦敗）</button>
+            <p>⚠️ パスするとこのターンは敗北し、相手カードのダメージを受けます。</p>
+            <button type="button" id="btn-pass-turn" class="btn-pass">このターンをパスする（強制敗北）</button>
           </div>
         </div>
 
@@ -377,7 +377,7 @@
             <button type="button" id="btn-play-secret" class="tac-btn" disabled>🚀 伏せ札を起動して出す</button>
             <button type="button" id="btn-clear-secret" class="tac-btn" disabled>↩️ 戻す</button>
           </div>
-          <span style="font-size:0.7rem;color:#94a3b8;">セット時はパス扱い（CT進行あり）。次ターン以降に起動してバトルできます。</span>
+          <span style="font-size:0.7rem;color:#94a3b8;">セットしたターンはパス扱いとなり、相手がカードを出した場合は相手カードのダメージを受けます。次ターン以降に起動できます。</span>
         </div>
 
         <div class="tac-box">
@@ -688,7 +688,7 @@
             </div>
             <div class="rule-card">
               <h3>🕵️ 伏せ札</h3>
-              <p>手札1枚を伏せ札としてセットできます。セット時はパス扱いでCTが進行し、濃霧中は属性が隠れます。</p>
+              <p>手札1枚を伏せ札としてセットできます。セットしたターンはパス扱いとなり、相手がカードを出した場合はそのカードのダメージを受けます。濃霧中は伏せ札の属性が隠れます。</p>
             </div>
           </div>
         </div>
