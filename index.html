@@ -487,7 +487,8 @@
   <!-- 初期手札選択モーダル  -->
   <div id="hand-select-modal" class="modal hidden">
     <div class="modal-content">
-      <h3>手札編成（グー・チョキ・パー・特殊CT2以下）</h3>
+      <h3>手札編成（各系統1枚・基本CT3以上は合計1枚まで）</h3>
+      <p id="custom-hand-ct-limit-notice" class="custom-hand-ct-limit-notice hidden" role="status" aria-live="polite"></p>
 
       <div class="slot-group">
         <h4>グー系（1枚選択）</h4>
@@ -505,7 +506,7 @@
       </div>
 
       <div class="slot-group">
-        <h4>特殊系 ※CT2以下のみ（1枚選択）</h4>
+        <h4>特殊系（1枚選択）</h4>
         <div id="custom-pool-special" class="card-pool"></div>
       </div>
 

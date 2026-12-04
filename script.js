@@ -282,22 +282,28 @@
         localStorage.setItem(CUSTOM_HAND_STORAGE_KEY, JSON.stringify(selectedCustomSlots));
     }
 
-    // 2. カテゴリ別フィルタリング（特殊系は CT 2 以下のみ）
+    // 2. カテゴリ別フィルタリング（基本 CT 3 以上は手札全体で 1 枚まで）
     function getSelectableCardsByCategory(allCards) {
         return {
             rock: allCards.filter(c => c.type === 'rock'),
             scissors: allCards.filter(c => c.type === 'scissors'),
             paper: allCards.filter(c => c.type === 'paper'),
-            special: allCards.filter(c => c.type === 'special' && Number(c.ct ?? c.cooldown ?? 0) <= 2)
+            special: allCards.filter(c => c.type === 'special')
         };
     }
 
     function isValidCustomHand(slots = selectedCustomSlots) {
-        if (!slots.rock || !slots.scissors || !slots.paper || !slots.special) {
-            return false;
+        const expectedTypes = { rock: "rock", scissors: "scissors", paper: "paper", special: "special" };
+        let highCooldownCount = 0;
+        for (const [slot, type] of Object.entries(expectedTypes)) {
+            const selected = slots?.[slot];
+            const info = selected && HAND_DATA[selected.name];
+            if (!info || info.type !== type) return false;
+            const baseCooldown = Number(info.cooldown);
+            if (!Number.isFinite(baseCooldown) || baseCooldown < 0) return false;
+            if (baseCooldown >= 3) highCooldownCount += 1;
         }
-        const specialCt = Number(slots.special.ct ?? slots.special.cooldown ?? 0);
-        return specialCt <= 2;
+        return highCooldownCount <= 1;
     }
 
     function getCustomHandSelectionNames() {
@@ -313,15 +319,15 @@
     function createCustomHandDeck(selection = getCustomHandSelectionNames()) {
       if (!selection || typeof selection !== "object") return null;
       const expectedTypes = { rock: "rock", scissors: "scissors", paper: "paper", special: "special" };
-      const names = Object.entries(expectedTypes).map(([slot, type]) => {
+      const normalizedSelection = {};
+      for (const [slot, type] of Object.entries(expectedTypes)) {
         const name = typeof selection[slot] === "string" ? selection[slot] : selection[slot]?.name;
         const info = HAND_DATA[name];
         if (!name || !info || info.type !== type) return null;
-        if (type === "special" && Number(info.cooldown ?? 0) > 2) return null;
-        return name;
-      });
-      if (names.some(name => !name)) return null;
-      return names.map(name => createCardObj(name, 1, 0, 0));
+        normalizedSelection[slot] = { name, type, cooldown: info.cooldown };
+      }
+      if (!isValidCustomHand(normalizedSelection)) return null;
+      return Object.values(normalizedSelection).map(card => createCardObj(card.name, 1, 0, 0));
     }
 
     // 3. タイトル画面側の選択中手札プレビュー更新
@@ -381,20 +387,52 @@
 
           cards.forEach(card => {
             const cardKey = card._handSelectKey;
+            const isSelected = selectedCustomHandKeys.includes(cardKey);
+            const highCooldownCard = customHandPool.find(item =>
+              selectedCustomHandKeys.includes(item._handSelectKey) &&
+              Number(item.ct ?? item.cooldown ?? item.cost ?? 0) >= 3
+            );
+            const cardCooldown = Number(card.ct ?? card.cooldown ?? card.cost ?? 0);
+            const isBlockedByCooldownLimit = !isSelected && cardCooldown >= 3 &&
+              highCooldownCard && highCooldownCard.type !== type;
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "custom-hand-card";
             btn.dataset.cardKey = cardKey;
-            btn.setAttribute("aria-pressed", String(selectedCustomHandKeys.includes(cardKey)));
-            if (selectedCustomHandKeys.includes(cardKey)) btn.classList.add("selected");
+            btn.setAttribute("aria-pressed", String(isSelected));
+            if (isSelected) btn.classList.add("selected");
+            if (isBlockedByCooldownLimit) {
+              btn.setAttribute("aria-disabled", "true");
+              btn.classList.add("blocked-by-cooldown-limit");
+              btn.setAttribute("aria-label", `${card.name}、基本CT${cardCooldown}T。基本CT3以上のカードは1枚までのため選択できません`);
+            }
 
             const titleEl = document.createElement("strong");
             titleEl.textContent = card.name ?? "名称未設定";
             const costEl = document.createElement("span");
-            costEl.textContent = `COST: ${card.cost ?? card.ct ?? 0}`;
+            costEl.textContent = `基本CT: ${card.ct ?? card.cooldown ?? 0}T`;
             btn.append(titleEl, costEl);
+            if (isBlockedByCooldownLimit) {
+              const limitEl = document.createElement("span");
+              limitEl.className = "custom-hand-card-limit";
+              limitEl.textContent = "選択不可";
+              btn.appendChild(limitEl);
+            }
+
+            const showPreviewAfterDelay = () => {
+              clearTimeout(cardPreviewTimer);
+              cardPreviewTimer = setTimeout(() => showCustomHandCardPreview(card, btn), 500);
+            };
+            btn.addEventListener("pointerenter", event => {
+              if (event.pointerType === "mouse") showPreviewAfterDelay();
+            });
+            btn.addEventListener("pointerleave", hideCardPreview);
+            btn.addEventListener("focus", showPreviewAfterDelay);
+            btn.addEventListener("blur", hideCardPreview);
 
             btn.addEventListener("click", () => {
+              if (isBlockedByCooldownLimit) return;
+              hideCardPreview();
               const selectedIndex = selectedCustomHandKeys.indexOf(cardKey);
               if (selectedIndex >= 0) {
                 selectedCustomHandKeys.splice(selectedIndex, 1);
@@ -406,6 +444,15 @@
                   selectedCustomHandKeys = selectedCustomHandKeys.filter(key => key !== currentCategoryCard._handSelectKey);
                 }
                 if (selectedCustomHandKeys.length >= customHandMaxCount) return;
+                const candidateCooldown = Number(card.ct ?? card.cooldown ?? card.cost ?? 0);
+                const hasHighCooldownCard = customHandPool.some(item =>
+                  selectedCustomHandKeys.includes(item._handSelectKey) &&
+                  Number(item.ct ?? item.cooldown ?? item.cost ?? 0) >= 3
+                );
+                if (candidateCooldown >= 3 && hasHighCooldownCard) {
+                  showToast("基本CT3以上のカードは1枚まで選べます。");
+                  return;
+                }
                 selectedCustomHandKeys.push(cardKey);
               }
               renderCustomHandGrid();
@@ -417,10 +464,58 @@
         });
       }
 
+      function showCustomHandCardPreview(card, anchor) {
+        const preview = document.getElementById("card-preview");
+        const info = HAND_DATA[card.name];
+        if (!preview || !info) return;
+
+        preview.replaceChildren();
+        const heading = document.createElement("strong");
+        heading.textContent = `${info.icon} ${card.name} — Lv.1`;
+        preview.appendChild(heading);
+
+        const addDetail = (label, text) => {
+          if (!text) return;
+          const row = document.createElement("div");
+          row.style.marginTop = "5px";
+          const labelEl = document.createElement("strong");
+          labelEl.textContent = `${label}: `;
+          row.append(labelEl, document.createTextNode(text));
+          preview.appendChild(row);
+        };
+        addDetail("基本効果", info.desc);
+        addDetail("レベル2", info.lv2Desc);
+        addDetail("レベル3", info.lv3Desc);
+        addDetail("基本CT", `${info.cooldown}T`);
+
+        preview.style.display = "block";
+        preview.style.zIndex = "1101";
+        preview.style.maxHeight = "65vh";
+        preview.style.overflowY = "auto";
+        const rect = anchor.getBoundingClientRect();
+        const width = Math.min(316, window.innerWidth - 16);
+        const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+        const below = rect.bottom + 8;
+        const previewHeight = preview.getBoundingClientRect().height;
+        const top = below + previewHeight <= window.innerHeight - 8
+          ? below
+          : Math.max(8, rect.top - previewHeight - 8);
+        preview.style.left = `${left}px`;
+        preview.style.top = `${top}px`;
+      }
+
       function updateCustomHandStatus() {
         const countEl = document.getElementById("custom-hand-count");
         const confirmBtn = document.getElementById("confirm-custom-hand-btn");
         const chosen = customHandPool.filter(card => selectedCustomHandKeys.includes(card._handSelectKey));
+        const highCooldownCard = chosen.find(card => Number(card.ct ?? card.cooldown ?? card.cost ?? 0) >= 3);
+        const limitNotice = document.getElementById("custom-hand-ct-limit-notice");
+        if (limitNotice) {
+          limitNotice.textContent = highCooldownCard
+            ? `「${highCooldownCard.name}」を選択中です。ほかの基本CT3以上のカードは暗く表示され、選択できません。`
+            : "基本CT3以上のカードは、手札全体で1枚まで選べます。";
+          limitNotice.classList.toggle("hidden", !highCooldownCard);
+        }
         const slots = {
           rock: chosen.find(card => card.type === "rock") || null,
           scissors: chosen.find(card => card.type === "scissors") || null,
@@ -3558,7 +3653,10 @@
     function hideCardPreview() {
       clearTimeout(cardPreviewTimer);
       const preview = document.getElementById("card-preview");
-      if (preview) preview.style.display = "none";
+      if (preview) {
+        preview.style.display = "none";
+        preview.style.zIndex = "50";
+      }
     }
 
     /*

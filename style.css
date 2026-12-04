@@ -715,6 +715,38 @@
       background: rgba(78, 168, 255, 0.2);
     }
 
+    .custom-hand-card.blocked-by-cooldown-limit,
+    .custom-hand-card.blocked-by-cooldown-limit:hover {
+      position: relative;
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(71, 37, 45, 0.55);
+      color: #a8aebb;
+      cursor: not-allowed;
+      opacity: 0.58;
+      filter: grayscale(0.8);
+    }
+    .custom-hand-card-limit {
+      align-self: flex-start;
+      padding: 2px 7px;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      border-radius: 999px;
+      background: rgba(127, 29, 29, 0.45);
+      color: #fecaca;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .custom-hand-ct-limit-notice {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      border-radius: 9px;
+      background: rgba(127, 29, 29, 0.28);
+      color: #fecaca;
+      font-size: 0.88rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
     .modal-footer {
       display: flex;
       align-items: center;
