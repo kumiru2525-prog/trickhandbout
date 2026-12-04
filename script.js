@@ -4618,9 +4618,11 @@
 
       if (effP.name === "ハンデスアイ") {
         res.pHandesEye = true;
+        res.pHandesEyeLevel = effP.lv;
       }
       if (effC.name === "ハンデスアイ") {
         res.cHandesEye = true;
+        res.cHandesEyeLevel = effC.lv;
       }
 
       let outcome = "draw";
@@ -5543,10 +5545,10 @@
         state.cRevealTurns = Math.max(state.cRevealTurns || 0, res.cRevealTurns);
       }
       if (res.pHandesEye) {
-        executeHandesEyeEffect(state, "p", "c", (text) => addLog(text, "#c084fc"));
+        executeHandesEyeEffect(state, "p", "c", res.pHandesEyeLevel, (text) => addLog(text, "#c084fc"));
       }
       if (res.cHandesEye) {
-        executeHandesEyeEffect(state, "c", "p", (text) => addLog(text, "#f87171"));
+        executeHandesEyeEffect(state, "c", "p", res.cHandesEyeLevel, (text) => addLog(text, "#f87171"));
       }
 
       if (res.clearPLock) state.pLock = null;
@@ -5819,10 +5821,10 @@
           state.cRevealTurns = Math.max(state.cRevealTurns || 0, res.cRevealTurns);
         }
         if (res.pHandesEye) {
-          executeHandesEyeEffect(state, "p", "c", (text) => pushLog(text, "#c084fc"));
+          executeHandesEyeEffect(state, "p", "c", res.pHandesEyeLevel, (text) => pushLog(text, "#c084fc"));
         }
         if (res.cHandesEye) {
-          executeHandesEyeEffect(state, "c", "p", (text) => pushLog(text, "#f87171"));
+          executeHandesEyeEffect(state, "c", "p", res.cHandesEyeLevel, (text) => pushLog(text, "#f87171"));
         }
 
         if (res.clearPLock) state.pLock = null;
