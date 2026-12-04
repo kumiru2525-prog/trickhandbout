@@ -3064,6 +3064,7 @@
 
       document.getElementById("btn-pass-turn").addEventListener("click", () => submitAction({ mode: "pass" }));
       document.getElementById("btn-skip-bonus").addEventListener("click", skipBonus);
+      document.getElementById("btn-hide-bonus").addEventListener("click", toggleBonusVisibility);
       document.getElementById("btn-cancel-discard").addEventListener("click", cancelDiscard);
 
       const soundBtn = document.getElementById("btn-toggle-sound");
@@ -6185,6 +6186,13 @@
       if (typeof cb === "function") cb();
     }
 
+    function toggleBonusVisibility() {
+      const modal = document.getElementById("bonus-modal");
+      const hidden = modal.classList.toggle("bonus-hidden");
+      const button = document.getElementById("btn-hide-bonus");
+      button.textContent = hidden ? "敗北ボーナスを表示" : "対戦画面を見る";
+      button.setAttribute("aria-expanded", String(!hidden));
+    }
     function openBonusModal() {
       state.isInputLocked = true;
       const skipButton = document.getElementById("btn-skip-bonus");
@@ -6220,7 +6228,11 @@
         d.addEventListener("click", () => pickBonus(name));
         box.appendChild(d);
       });
-      document.getElementById("bonus-modal").style.display = "flex";
+      const modal = document.getElementById("bonus-modal");
+      modal.classList.remove("bonus-hidden");
+      document.getElementById("btn-hide-bonus").textContent = "対戦画面を見る";
+      document.getElementById("btn-hide-bonus").setAttribute("aria-expanded", "true");
+      modal.style.display = "flex";
     }
 
     function pickBonus(name) {

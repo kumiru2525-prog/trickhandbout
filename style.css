@@ -1285,3 +1285,10 @@
       .log-box { height:76px; }
       .chat-log-box { height:68px; }
     }
+
+#bonus-modal.bonus-hidden { display:none !important; }
+#bonus-modal .bonus-toggle { position:fixed; top:12px; right:12px; z-index:2; margin:0; }
+
+#bonus-modal.bonus-hidden { display:flex !important; pointer-events:none; background:transparent; backdrop-filter:none; }
+#bonus-modal.bonus-hidden .modal-content { display:none; }
+#bonus-modal .bonus-toggle { pointer-events:auto; }
